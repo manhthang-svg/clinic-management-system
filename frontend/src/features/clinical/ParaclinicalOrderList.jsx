@@ -9,9 +9,11 @@ import { formForSave, resultToForm } from '../technician/useResultForm';
 import { cancelErrorMessage, cancelledMessage, isPrintable } from './clinicalData';
 import { PrintOrderButton } from './ParaclinicalOrderSlip';
 
-// UC-54 EF-03, UC-55 EF-02: MSG80 when the order list or a result cannot be loaded.
+// UC-54 EF-02, UC-55 EF-02: MSG80 when the order list or a result cannot be loaded.
 const LOAD_FAILED = 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.';
 const RESULT_LOAD_FAILED = LOAD_FAILED;
+// UC-54 EF-01: không phải bác sĩ của lượt khám thì backend trả 403 (MSG13).
+const FORBIDDEN = 'Bạn không có quyền thực hiện thao tác này.';
 const REASON_LENGTH = 'Lý do hủy từ 5 đến 500 ký tự.';
 
 const thClass = 'whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500';
@@ -272,7 +274,8 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
                     .forEach((detail) => results.load(detail.id).catch(() => {})));
             })
             .catch((err) => {
-                if (err?.name !== 'AbortError') setError(LOAD_FAILED);
+                if (err?.name === 'AbortError') return;
+                setError(err?.status === 403 ? FORBIDDEN : LOAD_FAILED);
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);

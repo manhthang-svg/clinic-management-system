@@ -71,10 +71,18 @@ describe('ParaclinicalOrderList (BR-25, BR-41)', () => {
         expect(codes).toEqual(['CD2-01', 'CD1-01']);
     });
 
-    it('shows MSG80 when the order list cannot be loaded (UC-54 EF-03)', async () => {
+    it('shows MSG80 when the order list cannot be loaded (UC-54 EF-02)', async () => {
         render(<ParaclinicalOrderList visitId="v1" api={{ getParaclinicalOrders: vi.fn().mockRejectedValue(new Error('down')) }} />);
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.');
+    });
+
+    it('shows MSG13 when the Doctor is not the Doctor of the visit (UC-54 EF-01)', async () => {
+        const forbidden = new ApiError('Access denied', { status: 403, errorResponse: { code: 'ACCESS_DENIED', message: 'Access denied' } });
+        render(<ParaclinicalOrderList visitId="v1" api={{ getParaclinicalOrders: vi.fn().mockRejectedValue(forbidden) }} />);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Bạn không có quyền thực hiện thao tác này.');
+        expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
     });
 
     it('shows MSG92 when the visit has no order slip (UC-54 AF-01)', async () => {
