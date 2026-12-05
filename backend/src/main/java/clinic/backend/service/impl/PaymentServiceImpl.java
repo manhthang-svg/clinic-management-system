@@ -238,8 +238,11 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentResponse getPaymentById(UUID paymentId) {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
-
-        return toResponse(payment).withVisitBill(visitBill(payment));
+        // Luot dich vu thu tung phieu rieng: chi tiet chi hien noi dung cua chinh phieu nay, khong kem bang ke ca luot.
+        boolean insured = visitRepository.findById(payment.getVisitId())
+                .map(visit -> visit.getDoituongbnLoai() == VisitDoituongbnLoai.BHYT)
+                .orElse(false);
+        return insured ? toResponse(payment).withVisitBill(visitBill(payment)) : toResponse(payment);
     }
 
     // UC-72 buoc 1-4: chi in phieu da thu / mien phi, tu lan 2 la ban sao, ghi audit (BR-37)

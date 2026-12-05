@@ -93,6 +93,7 @@ Status values:
 | Cashier | Payment / receipt | Confirm payment | UC-71 | Cannot create receipts manually (BR-36). | Source |
 | Cashier | Payment / receipt | Print receipt | UC-72 | Only after payment is confirmed (BR-37). | Source |
 | Cashier | Visit | Print the queue-number ticket | UC-41 | Only a visit that already has its queue number, i.e. its examination fee is paid; otherwise `PAYMENT_NOT_PAID` (I1-D48). Uses the examination-ticket endpoints. | Decision |
+| Cashier | Paraclinical order | Print the paraclinical order slip of a paid paraclinical receipt | UC-50, UC-72 | Only a PARACLINICAL_FEE receipt that is PAID or FEE_EXEMPT, so the slip shows the rooms assigned at payment (BR-28); otherwise PAYMENT_NOT_PAID. Endpoint POST /payments/{paymentId}/commands/prepare-order-print. Not logged, like the Doctor's print. | Decision (06/12/2026) |
 | System | Visit, order, receipt | End-of-day cancellation and abandonment | — | BR-22; not triggered by any user role. | Source |
 
 ## Not Granted

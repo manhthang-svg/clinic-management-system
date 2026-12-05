@@ -14,4 +14,10 @@ public interface ParaclinicalOrderPrintService {
      * its visit may print it.
      */
     ParaclinicalOrderPrintResponse preparePrint(UUID doctorAccountId, UUID orderId);
+
+    /**
+     * The Cashier prints the order slip of a paid paraclinical receipt, so the patient knows the rooms assigned at
+     * payment (BR-28). Not paid yet: PAYMENT_NOT_PAID.
+     */
+    ParaclinicalOrderPrintResponse preparePrintForReceipt(UUID paymentId);
 }

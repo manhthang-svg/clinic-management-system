@@ -12,6 +12,7 @@ vi.mock('./paymentApi', () => ({
     getById: vi.fn(),
     confirm: vi.fn(),
     prepareReceiptPrint: vi.fn(),
+    prepareOrderPrint: vi.fn(),
     createPayosQr: vi.fn(),
     syncPayos: vi.fn(),
   },
@@ -77,5 +78,47 @@ describe('PaymentDetailPage – after confirming a payment (UC-71)', () => {
 
     await waitFor(() => expect(paymentApi.prepareReceiptPrint).toHaveBeenCalledWith('pay-1'));
     expect(screen.queryByRole('dialog', { name: 'Phiếu khám' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PaymentDetailPage – print buttons by receipt type', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(window, 'print').mockImplementation(() => {});
+  });
+
+  it('offers "In phiếu khám" on a paid examination fee', async () => {
+    paymentApi.getById.mockResolvedValue(payment('EXAMINATION_FEE', 'PAID'));
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /In phiếu khám/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In phiếu chỉ định/ })).not.toBeInTheDocument();
+  });
+
+  it('prints the paraclinical order slip with its rooms on a paid paraclinical fee', async () => {
+    paymentApi.getById.mockResolvedValue(payment('PARACLINICAL_FEE', 'PAID'));
+    paymentApi.prepareOrderPrint.mockResolvedValue({
+      orderId: 'o1', sophieu: 'CD0001', orderedAt: '2026-11-12T03:00:00Z',
+      facility: { tenCskcb: 'Phòng khám METPH' },
+      patient: { fullName: 'Bùi Ngọc Anh', patientCode: 'BN0001', visitType: 'DV' },
+      sheets: [{ index: 1, total: 1, room: { roomName: 'Phòng xét nghiệm 1', location: 'Tầng 1' },
+        services: [{ machidinh: 'CD0001-01', tenchidinh: 'Tổng phân tích máu', soluong: 1 }] }],
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /In phiếu chỉ định/ }));
+
+    await waitFor(() => expect(paymentApi.prepareOrderPrint).toHaveBeenCalledWith('pay-1'));
+    expect(await screen.findByText('Phòng xét nghiệm 1 – Tầng 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In phiếu khám/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no order slip before the paraclinical fee is paid', async () => {
+    paymentApi.getById.mockResolvedValue(payment('PARACLINICAL_FEE', 'PENDING'));
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /Thu tiền mặt tại quầy/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In phiếu chỉ định/ })).not.toBeInTheDocument();
   });
 });

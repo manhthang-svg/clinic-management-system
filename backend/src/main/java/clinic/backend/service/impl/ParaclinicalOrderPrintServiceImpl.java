@@ -16,12 +16,15 @@ import clinic.backend.entity.ClinicFacility;
 import clinic.backend.entity.MedicalRecord;
 import clinic.backend.entity.ParaclinicalOrder;
 import clinic.backend.entity.ParaclinicalOrderDetail;
+import clinic.backend.entity.Payment;
 import clinic.backend.entity.Patient;
 import clinic.backend.entity.Room;
 import clinic.backend.entity.Visit;
 import clinic.backend.enums.ErrorCode;
 import clinic.backend.enums.ParaclinicalOrderDetailStatus;
 import clinic.backend.enums.ParaclinicalOrderStatus;
+import clinic.backend.enums.PaymentStatus;
+import clinic.backend.enums.PaymentType;
 import clinic.backend.enums.VisitDoituongbnLoai;
 import clinic.backend.exceptions.AppException;
 import clinic.backend.repository.ClinicFacilityRepository;
@@ -30,6 +33,7 @@ import clinic.backend.repository.MedicalRecordRepository;
 import clinic.backend.repository.MedicalServiceRepository;
 import clinic.backend.repository.ParaclinicalOrderRepository;
 import clinic.backend.repository.PatientRepository;
+import clinic.backend.repository.PaymentRepository;
 import clinic.backend.repository.RoomRepository;
 import clinic.backend.repository.ServiceGroupRepository;
 import clinic.backend.repository.StaffAccountRepository;
@@ -57,6 +61,7 @@ public class ParaclinicalOrderPrintServiceImpl implements ParaclinicalOrderPrint
     private final ServiceGroupRepository serviceGroupRepository;
     private final StaffAccountRepository staffAccountRepository;
     private final ClinicFacilityRepository clinicFacilityRepository;
+    private final PaymentRepository paymentRepository;
     private final Clock clock;
 
     // UC-50 buoc 2-5: kiem tra quyen va tao phieu in (BR-26, BR-28, BR-120)
@@ -75,6 +80,31 @@ public class ParaclinicalOrderPrintServiceImpl implements ParaclinicalOrderPrint
         if (!doctorAccountId.equals(order.getDoctorAccountId()) && !doctorAccountId.equals(visit.getDoctorAccountId())) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
+        return slip(order, visit, now);
+    }
+
+    // Thu ngan in phieu chi dinh cua phieu thu CLS da thu: luc nay dich vu da duoc xep phong (BR-28).
+    @Override
+    @Transactional(readOnly = true)
+    public ParaclinicalOrderPrintResponse preparePrintForReceipt(UUID paymentId) {
+        Payment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new AppException(ErrorCode.PAYMENT_NOT_FOUND));
+        if (payment.getType() != PaymentType.PARACLINICAL_FEE) {
+            throw new AppException(ErrorCode.PARACLINICAL_ORDER_NOT_FOUND);
+        }
+        if (payment.getStatus() != PaymentStatus.PAID && payment.getStatus() != PaymentStatus.FEE_EXEMPT) {
+            throw new AppException(ErrorCode.PAYMENT_NOT_PAID);
+        }
+        ParaclinicalOrder order = paraclinicalOrderRepository.findByPaymentId(paymentId)
+                .orElseThrow(() -> new AppException(ErrorCode.PARACLINICAL_ORDER_NOT_FOUND));
+        MedicalRecord medicalRecord = medicalRecordRepository.findById(order.getMedicalRecordId())
+                .orElseThrow(() -> new AppException(ErrorCode.PARACLINICAL_ORDER_NOT_FOUND));
+        Visit visit = visitRepository.findById(medicalRecord.getVisitId())
+                .orElseThrow(() -> new AppException(ErrorCode.VISIT_NOT_FOUND));
+        return slip(order, visit, clock.instant());
+    }
+
+    private ParaclinicalOrderPrintResponse slip(ParaclinicalOrder order, Visit visit, Instant now) {
 
         // 2. BR-50-05: cancelled and abandoned services are left out; nothing left means nothing to print (EF-03)
         List<ParaclinicalOrderDetail> printable = order.getDetails().stream()
