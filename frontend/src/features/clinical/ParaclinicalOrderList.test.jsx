@@ -46,6 +46,36 @@ const slip = {
 };
 
 describe('ParaclinicalOrderList (BR-25, BR-41)', () => {
+    it('keeps a checked-in service "Chờ thực hiện" and cancellable, and shows "Đang thực hiện" from the acceptance (BR-25)', async () => {
+        const checkedIn = {
+            id: 'd3', machidinh: 'CD1-03', tenchidinh: 'Siêu âm tuyến giáp', status: 'WAITING', checkedIn: true,
+            roomName: 'Phòng siêu âm 1', cancellable: true, cancelReason: null,
+        };
+        const performed = {
+            id: 'd4', machidinh: 'CD1-04', tenchidinh: 'Glucose máu', status: 'PENDING_RESULT', checkedIn: true,
+            roomName: 'Phòng xét nghiệm', cancellable: false, cancelReason: null,
+        };
+        const notYet = { ...checkedIn, id: 'd5', machidinh: 'CD1-05', tenchidinh: 'Điện tim', checkedIn: false, cancellable: true };
+        render(<ParaclinicalOrderList visitId="v1" api={{ getParaclinicalOrders: vi.fn().mockResolvedValue(order([checkedIn, performed, notYet])) }} />);
+
+        const checkedInRow = (await screen.findByText('Siêu âm tuyến giáp')).closest('tr');
+        expect(checkedInRow).toHaveTextContent('Chờ thực hiện');
+        expect(within(checkedInRow).getByRole('button', { name: 'Hủy Siêu âm tuyến giáp' })).toBeInTheDocument();
+        // Performed, waiting for its result: being performed for the Doctor, no "Hủy".
+        const performedRow = screen.getByText('Glucose máu').closest('tr');
+        expect(performedRow).toHaveTextContent('Đang thực hiện');
+        expect(within(performedRow).queryByRole('button', { name: /Hủy/ })).not.toBeInTheDocument();
+        const waitingRow = screen.getByText('Điện tim').closest('tr');
+        expect(waitingRow).toHaveTextContent('Chờ thực hiện');
+    });
+
+    it('shows the order time as dd/MM/yyyy HH:mm in clinic time (UC-54 step 2)', async () => {
+        render(<ParaclinicalOrderList visitId="v1" api={{ getParaclinicalOrders: vi.fn().mockResolvedValue(order([ultrasound])) }} />);
+
+        // 2026-11-08T03:00:00Z is 10:00 in Ho Chi Minh City.
+        expect(await screen.findByText('Chỉ định lúc 08/11/2026 10:00')).toBeInTheDocument();
+    });
+
     it('shows the performing room instead of the amount of each service', async () => {
         render(<ParaclinicalOrderList visitId="v1" api={{ getParaclinicalOrders: vi.fn().mockResolvedValue(order([ultrasound, blood])) }} />);
 

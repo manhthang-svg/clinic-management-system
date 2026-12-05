@@ -193,7 +193,8 @@ public class ParaclinicalOrderDetail extends VersionedEntity {
     // UC-76 buoc 1: chua duoc KTV tiep nhan thi con huy duoc (BR-25)
     /**
      * BR-25: a service can be cancelled while no Technician has accepted it, i.e. it is still pending payment or
-     * waiting (including skipped). Whether its receipt allows it is checked by the receipt.
+     * waiting (including skipped and checked in: the patient may still refuse at the room). Whether its receipt
+     * allows it is checked by the receipt.
      */
     public boolean isCancellableBeforeAcceptance() {
         return status == ParaclinicalOrderDetailStatus.PENDING_PAYMENT

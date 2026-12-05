@@ -19,9 +19,21 @@ const REASON_LENGTH = 'Lý do hủy từ 5 đến 500 ký tự.';
 const thClass = 'whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500';
 const tdClass = 'px-3 py-2.5 align-middle';
 
+// BR-25: tu khi KTV tiep nhan (ke ca da lam xong, cho nhap ket qua) bac si thay "Dang thuc hien".
+function statusLabel(detail) {
+    if (detail.status === 'PENDING_RESULT') return SERVICE_STATUS_LABELS.IN_PROGRESS;
+    return SERVICE_STATUS_LABELS[detail.status] ?? '—';
+}
+
+// UC-54 buoc 2: "dd/MM/yyyy HH:mm" theo gio phong kham, vd "06/12/2026 02:26"
 function formatDateTime(value) {
     if (!value) return '—';
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(value));
+    const part = (type) => parts.find((item) => item.type === type)?.value;
+    return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
 /** BR-25, BR-41: the Doctor gives the mandatory reason before a refused service is cancelled. */
@@ -207,7 +219,7 @@ function OrderCard({ order, api, results, onCancel }) {
                                     )}
                                 </td>
                                 <td className={tdClass}>
-                                    {SERVICE_STATUS_LABELS[detail.status] ?? '—'}
+                                    {statusLabel(detail)}
                                     {detail.cancelReason && (
                                         <span className="block text-[11px] text-slate-500">Lý do: {detail.cancelReason}</span>
                                     )}
