@@ -161,14 +161,70 @@ export const INITIAL_PATIENT_FORM = {
     sodienthoainguoithan: '',
 };
 
-// thong bao theo bang System Messages
+// ma loi tung truong (giong ma loi backend); thong bao hien thi lay tu fieldMessage
 export const FIELD_MSG = {
-    IDENTIFICATION_REQUIRED: 'Vui lòng nhập CCCD hoặc số hộ chiếu.',
-    NOT_ALLOWED: 'Ngoại kiều không nhập CCCD.',
-    REQUIRED: 'Trường này là bắt buộc.',
-    INVALID_FORMAT: 'Định dạng không hợp lệ.',
-    TOO_LONG: 'Vượt quá độ dài tối đa cho phép.',
+    IDENTIFICATION_REQUIRED: 'IDENTIFICATION_REQUIRED',
+    NOT_ALLOWED: 'NOT_ALLOWED',
+    REQUIRED: 'REQUIRED',
+    INVALID_FORMAT: 'INVALID_FORMAT',
+    TOO_LONG: 'TOO_LONG',
 };
+
+// ten truong dung trong MSG02 / MSG05
+export const FIELD_LABELS = {
+    hoten: 'Họ và tên',
+    ngaysinh: 'Ngày sinh',
+    gioitinh: 'Giới tính',
+    cccdSo: 'CCCD',
+    hochieuSo: 'Số hộ chiếu',
+    sodienthoai: 'Số điện thoại',
+    email: 'Email',
+    dantoc: 'Dân tộc',
+    nhommau: 'Nhóm máu',
+    yeutorh: 'Yếu tố Rh',
+    nghenghiep: 'Nghề nghiệp',
+    noilamviec: 'Nơi làm việc',
+    ngoaikieu: 'Quốc tịch',
+    tinhthanh: 'Tỉnh/thành phố',
+    xaphuong: 'Xã/phường',
+    diachi: 'Địa chỉ',
+    hotennguoithan: 'Họ tên người thân',
+    nguoithanQuanhe: 'Quan hệ',
+    sodienthoainguoithan: 'Số điện thoại người thân',
+    diachinguoithan: 'Địa chỉ người thân',
+};
+
+// do dai toi da cua tung truong (MSG08)
+export const FIELD_MAX_LENGTH = {
+    hoten: 100,
+    email: 100,
+    hotennguoithan: 255,
+    diachi: 1024,
+    xaphuong: 1024,
+    tinhthanh: 1024,
+    noilamviec: 1024,
+    diachinguoithan: 1024,
+    nghenghiep: 100,
+    dantoc: 50,
+    nguoithanQuanhe: 50,
+    yeutorh: 5,
+};
+
+// doi ma loi cua mot truong thanh thong bao theo bang System Messages
+export function fieldMessage(field, code) {
+    const label = FIELD_LABELS[field] ?? field;
+    if (code === FIELD_MSG.REQUIRED || code === FIELD_MSG.IDENTIFICATION_REQUIRED) return `${label} là bắt buộc.`; // MSG02
+    if (code === FIELD_MSG.TOO_LONG) {
+        const max = FIELD_MAX_LENGTH[field];
+        return max ? `Vượt quá độ dài tối đa ${max} ký tự.` : `${label} không đúng định dạng.`; // MSG08
+    }
+    if (code === FIELD_MSG.NOT_ALLOWED) return 'Ngoại kiều không nhập CCCD.';
+    return `${label} không đúng định dạng.`; // MSG05
+}
+
+function fieldErrorMessages(errors) {
+    return Object.fromEntries(Object.entries(errors).map(([field, code]) => [field, fieldMessage(field, code)]));
+}
 
 export function clearPatientFieldErrors(errors, name, form, today, validate = validatePatientForm) {
     const next = { ...errors };
@@ -178,8 +234,7 @@ export function clearPatientFieldErrors(errors, name, form, today, validate = va
         const currentErrors = validate(form, today);
         for (const field of Object.keys(next)) {
             const message = next[field];
-            if ((message === FIELD_MSG.REQUIRED || message === FIELD_MSG.IDENTIFICATION_REQUIRED)
-                && currentErrors[field] !== message) {
+            if (message === fieldMessage(field, FIELD_MSG.REQUIRED) && currentErrors[field] !== message) {
                 delete next[field];
             }
         }
@@ -187,11 +242,10 @@ export function clearPatientFieldErrors(errors, name, form, today, validate = va
     return next;
 }
 export const MSG = {
-    CREATED: 'Tạo hồ sơ bệnh nhân thành công.',
-    UPDATED: 'Cập nhật hồ sơ bệnh nhân thành công.',
-    // TBD: chua co MSG cho ho so bi nguoi khac sua
-    STALE: 'Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại trang để xem dữ liệu mới.',
-    NOT_FOUND: 'Không tìm thấy hồ sơ bệnh nhân được yêu cầu.',
+    CREATED: 'Tạo thành công hồ sơ bệnh nhân.', // MSG04
+    UPDATED: 'Hồ sơ bệnh nhân cập nhật thành công.', // MSG03
+    STALE: 'Hồ sơ bệnh nhân vừa được cập nhật. Vui lòng tải lại và thử lại.', // MSG75
+    NOT_FOUND: 'Không tìm thấy hồ sơ bệnh nhân.', // MSG39
     FIX_FIELDS: 'Vui lòng kiểm tra lại các trường được đánh dấu.',
     DISCARD: 'Bạn có các thay đổi chưa được lưu. Bạn có muốn loại bỏ những thay đổi này không?',
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
@@ -199,13 +253,12 @@ export const MSG = {
     SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.',
 };
 
-// MSG57: canh bao ho so co the trung
+// MSG101: canh bao ho so co the trung
 export const msg57 = (count) =>
-    `Đã tồn tại ${count} bệnh nhân có cùng họ tên và ngày sinh. Vui lòng chọn một hồ sơ hoặc tạo hồ sơ mới.`;
+    `Đã có ${count} hồ sơ trùng họ tên và ngày sinh. Vui lòng kiểm tra trước khi tạo hồ sơ mới.`;
 
 // MSG19: CCCD / ho chieu da thuoc ho so khac
-export const msg19 = (field, code, name) =>
-    `Bệnh nhân có số ${field === 'hochieuSo' ? 'hộ chiếu' : 'CCCD'} này đã tồn tại (${code} – ${name}).`;
+export const msg19 = (field, code, name) => `Đã có bệnh nhân với số định danh này (${code} – ${name}).`;
 
 // tinh tuoi tu ngay sinh tren form, sai ngay thi tra null
 export function formAge(form, today) {
@@ -298,7 +351,7 @@ export function validatePatientForm(form, today) {
     } else if (identificationAge && !text('cccdSo') && !text('hochieuSo')) {
         errors.cccdSo = FIELD_MSG.IDENTIFICATION_REQUIRED;
     }
-    return errors;
+    return fieldErrorMessages(errors);
 }
 
 export function validateCreatePatientForm(form, today) {
@@ -334,7 +387,10 @@ const CODE_FIELD_OWNER = { dantocMa: 'dantoc', nghenghiepMa: 'nghenghiep', ngoai
 export function serverFieldErrors(details) {
     return Object.fromEntries(Object.entries(details ?? {})
         .filter(([field]) => field in INITIAL_PATIENT_FORM)
-        .map(([field, code]) => [CODE_FIELD_OWNER[field] ?? field, FIELD_MSG[code] ?? FIELD_MSG.INVALID_FORMAT]));
+        .map(([field, code]) => {
+            const owner = CODE_FIELD_OWNER[field] ?? field;
+            return [owner, fieldMessage(owner, FIELD_MSG[code] ?? FIELD_MSG.INVALID_FORMAT)];
+        }));
 }
 
 // form da bi sua so voi ban dau chua
@@ -666,8 +722,8 @@ export function useUpdatePatient(patientId, patientApi = defaultPatientApi) {
 export const SEARCH_TYPES = [
     { value: 'CITIZEN_ID', label: 'CCCD', placeholder: 'Đủ 12 chữ số trên thẻ', prefillField: 'cccdSo' },
     { value: 'PASSPORT', label: 'Hộ chiếu', placeholder: 'Đủ số hộ chiếu (tối đa 15 ký tự)', prefillField: 'hochieuSo' },
-    { value: 'PATIENT_CODE', label: 'Mã bệnh nhân', placeholder: 'Một phần mã, ví dụ: 01 hoặc BN0000' },
-    { value: 'PHONE', label: 'Số điện thoại', placeholder: 'Ít nhất 4 chữ số, ví dụ: 4 số cuối', prefillField: 'sodienthoai' },
+    { value: 'PATIENT_CODE', label: 'Mã bệnh nhân', placeholder: 'Đủ mã bệnh nhân, ví dụ: BN0000001' },
+    { value: 'PHONE', label: 'Số điện thoại', placeholder: 'Đủ 10 chữ số', prefillField: 'sodienthoai' },
     { value: 'NAME', label: 'Họ tên', placeholder: 'Ít nhất 2 ký tự, có dấu hoặc không dấu', prefillField: 'hoten' },
     { value: 'INSURANCE_CARD', label: 'Số thẻ BHYT', placeholder: 'Đủ 15 ký tự trên thẻ' },
 ];
@@ -677,20 +733,21 @@ export const DEFAULT_SEARCH_TYPE = 'CITIZEN_ID';
 // thong bao theo bang System Messages
 export const SEARCH_MSG = {
     NO_RESULT: 'Không tìm thấy kết quả.',
-    REQUIRED: 'Vui lòng nhập từ khóa tìm kiếm.',
-    INVALID_FORMAT: 'Định dạng từ khóa không hợp lệ.',
+    REQUIRED: 'Từ khóa là bắt buộc.', // MSG02
+    INVALID_FORMAT: 'Từ khóa không đúng định dạng.', // MSG05
+    TOO_MANY: 'Có hơn 50 bệnh nhân phù hợp, hệ thống chỉ hiển thị 50 kết quả đầu. Vui lòng nhập từ khóa cụ thể hơn.', // MSG100
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.',
     SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.',
 };
 
-// giay to (CCCD, ho chieu, BHYT) nhap du; ho ten, SDT, ma BN nhap 1 phan (giong backend)
+// CCCD, ho chieu, ma BN, SDT, BHYT nhap du; ho ten nhap 1 phan (giong backend)
 const RULES = {
     CITIZEN_ID: (keyword) => /^\d{12}$/.test(keyword),
     PASSPORT: (keyword) => /^[A-Za-z0-9]{1,15}$/.test(keyword),
     INSURANCE_CARD: (keyword) => /^[A-Za-z0-9]{15}$/.test(keyword),
     PATIENT_CODE: (keyword) => /^[A-Za-z0-9-]{1,20}$/.test(keyword),
-    PHONE: (keyword) => /^\d{4,10}$/.test(keyword),
+    PHONE: (keyword) => /^\d{10}$/.test(keyword),
     NAME: (keyword) => keyword.length >= 2 && keyword.length <= 100,
 };
 

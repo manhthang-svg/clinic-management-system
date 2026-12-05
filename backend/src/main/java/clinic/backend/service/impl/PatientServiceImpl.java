@@ -52,6 +52,8 @@ public class PatientServiceImpl implements PatientService {
 
     // UC-35: moi trang 20 benh nhan
     static final int PAGE_SIZE = 20;
+    // UC-35 buoc 6, AF-04: tim theo loai tra toi da 50 benh nhan dau (MSG100 khi nhieu hon)
+    static final int SEARCH_LIMIT = 50;
     static final Sort DEFAULT_SEARCH_SORT = Sort.by("mabenhnhan");
 
     private static final String PATIENT_AUDIT_ENTITY = "patients";
@@ -487,15 +489,15 @@ public class PatientServiceImpl implements PatientService {
             if (!isValidKeyword(normalizedKeyword, type)) {
                 throw new AppException(ErrorCode.REQUEST_VALIDATION_FAILED, Map.of("keyword", "INVALID_FORMAT"));
             }
-            // giay to (CCCD, ho chieu, BHYT) khop dung; ma BN, SDT, ho ten khop 1 phan
+            // CCCD, ho chieu, ma BN, SDT, BHYT khop dung; ho ten khop 1 phan
+            Pageable firstResults = PageRequest.of(0, SEARCH_LIMIT, sort);
             patients = switch (type) {
-                case CITIZEN_ID -> patientRepository.findAllByCccdSo(normalizedKeyword, limited);
-                case PASSPORT -> patientRepository.findAllByHochieuSoIgnoreCase(normalizedKeyword, limited);
-                case PATIENT_CODE ->
-                        patientRepository.findAllByMabenhnhanContainingIgnoreCase(normalizedKeyword, limited);
-                case PHONE -> patientRepository.findAllBySodienthoaiContaining(normalizedKeyword, limited);
-                case NAME -> patientRepository.searchByName(normalizedKeyword, limited);
-                case INSURANCE_CARD -> patientRepository.searchByInsuranceCard(normalizedKeyword, limited);
+                case CITIZEN_ID -> patientRepository.findAllByCccdSo(normalizedKeyword, firstResults);
+                case PASSPORT -> patientRepository.findAllByHochieuSoIgnoreCase(normalizedKeyword, firstResults);
+                case PATIENT_CODE -> patientRepository.findAllByMabenhnhanIgnoreCase(normalizedKeyword, firstResults);
+                case PHONE -> patientRepository.findAllBySodienthoai(normalizedKeyword, firstResults);
+                case NAME -> patientRepository.searchByName(normalizedKeyword, firstResults);
+                case INSURANCE_CARD -> patientRepository.searchByInsuranceCard(normalizedKeyword, firstResults);
             };
         }
 
@@ -505,13 +507,13 @@ public class PatientServiceImpl implements PatientService {
 
     // UC-35 buoc 4: kiem tra dinh dang tu khoa theo loai tim (BR-110)
     // kiem tra dinh dang tu khoa theo loai tim
-    // giay to phai nhap du so (khong lo thong tin nguoi khac); SDT tu 4 so, ho ten tu 2 ky tu
+    // giay to, ma BN va SDT phai nhap du (SDT dung 10 so); ho ten tu 2 den 100 ky tu
     private static boolean isValidKeyword(String keyword, PatientSearchType type) {
         return switch (type) {
             case CITIZEN_ID -> keyword.matches("\\d{12}");
             case PASSPORT -> keyword.matches("[A-Za-z0-9]{1,15}");
             case INSURANCE_CARD -> keyword.matches("[A-Za-z0-9]{15}");
-            case PHONE -> keyword.matches("\\d{4,10}");
+            case PHONE -> keyword.matches("\\d{10}");
             case PATIENT_CODE -> keyword.matches("[A-Za-z0-9-]{1,20}");
             case NAME -> keyword.length() >= 2 && keyword.length() <= 100;
         };

@@ -6,7 +6,10 @@ import defaultVisitApi from '../visits/visitApi';
 import { AccountPageHeader } from '../../components/FormParts';
 import { VisitTicket } from '../visits/VisitTicket';
 import { needsPaymentGuide, VISIT_STATUS_LABELS, VISIT_TYPE_LABELS } from '../visits/visitData';
-import { clinicToday, loadErrorMessage, msg22 } from '../visits/useVisitForm';
+import { clinicToday, loadErrorMessage } from '../visits/useVisitForm';
+
+// UC-36 AF-02 (BR-17): ly do khong dang ky kham duoc
+const ACTIVE_VISIT_TOOLTIP = 'Bệnh nhân đang có lượt khám chưa kết thúc';
 import { GENDER_LABELS, MSG, PAYMENT_STATUS_LABELS, ageOn, canRegisterVisit, formatDate, formatDateTime, fullAddress, overviewErrorMessage } from './patientData';
 import { ROUTES } from '../../routes/routes';
 
@@ -163,7 +166,7 @@ export default function ReceptionistPatientDetailPage({ patientApi = defaultPati
                     <button
                         type="button"
                         disabled={!registerAllowed}
-                        title={registerAllowed || !activeVisit ? undefined : msg22({ sovaovien: activeVisit.registrationCode })}
+                        title={registerAllowed || !activeVisit ? undefined : ACTIVE_VISIT_TOOLTIP}
                         onClick={() => navigate(generatePath(ROUTES.RECEPTIONIST.VISIT_REGISTER, { id: patient.id }))}
                         className="inline-flex items-center gap-2 rounded-xl bg-[#0F9D9A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -228,7 +231,7 @@ export default function ReceptionistPatientDetailPage({ patientApi = defaultPati
                     <Info label="Nghề nghiệp">{patient.nghenghiep}</Info>
                     <Info label="Dân tộc">{patient.dantoc}</Info>
                     <Info label="Quốc tịch">{patient.ngoaikieu || 'Việt Nam'}</Info>
-                    <Info label="Thẻ BHYT gần nhất"><span className="font-mono">{lastInsuranceCard}</span></Info>
+                    <Info label="Thẻ BHYT gần nhất">{lastInsuranceCard ? <span className="font-mono">{lastInsuranceCard}</span> : null}</Info>
                     <Info label="Người giám hộ">
                         {patient.hotennguoithan
                             ? [patient.hotennguoithan, patient.nguoithanQuanhe, patient.sodienthoainguoithan].filter(Boolean).join(' · ')

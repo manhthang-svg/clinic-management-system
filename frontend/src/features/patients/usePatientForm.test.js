@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ApiError from '../../apis/apiError';
-import { FIELD_MSG, INITIAL_PATIENT_FORM, MSG, buildPatientPayload, clearPatientFieldErrors, countryCode, countryOptions, createErrorMessage, formatFullName, ethnicityCode, ethnicityOptions, occupationCode, occupationOptions, withDerivedCodes, isDirty, serverFieldErrors, toFormValues, validatePatientForm, validateCreatePatientForm, SEARCH_MSG, createPrefill, searchErrorMessage, validateKeyword } from './usePatientForm';
+import { FIELD_MSG, fieldMessage, INITIAL_PATIENT_FORM, MSG, buildPatientPayload, clearPatientFieldErrors, countryCode, countryOptions, createErrorMessage, formatFullName, ethnicityCode, ethnicityOptions, occupationCode, occupationOptions, withDerivedCodes, isDirty, serverFieldErrors, toFormValues, validatePatientForm, validateCreatePatientForm, SEARCH_MSG, createPrefill, searchErrorMessage, validateKeyword } from './usePatientForm';
 
 const TODAY = '2026-11-03';
 const adult = (overrides) => ({
@@ -20,7 +20,7 @@ const adult = (overrides) => ({
 describe('validatePatientForm (UC-37 steps 4–5)', () => {
     it('requires either identification field from the 14th birthday', () => {
         const form = adult({ ngaysinh: '2012-11-03', cccdSo: '', hochieuSo: '' });
-        expect(validateCreatePatientForm(form, TODAY).cccdSo).toBe(FIELD_MSG.IDENTIFICATION_REQUIRED);
+        expect(validateCreatePatientForm(form, TODAY).cccdSo).toBe(fieldMessage('cccdSo', FIELD_MSG.IDENTIFICATION_REQUIRED));
         expect(validateCreatePatientForm({ ...form, ngaysinh: '2012-11-04' }, TODAY).cccdSo).toBeUndefined();
         expect(validateCreatePatientForm({ ...form, cccdSo: '012345678901' }, TODAY).cccdSo).toBeUndefined();
         expect(validateCreatePatientForm({ ...form, hochieuSo: 'C7654323' }, TODAY).cccdSo).toBeUndefined();
@@ -29,9 +29,9 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
     it('locks out the citizen ID for a foreigner and requires a passport from 14 (BR-83)', () => {
         const foreigner = adult({ nghenghiep: 'Ngoại kiều', nghenghiepMa: '12', ngoaikieu: 'Nhật', ngoaikieuMa: '16',
             cccdSo: '', hochieuSo: '' });
-        expect(validatePatientForm(foreigner, TODAY)).toEqual({ hochieuSo: FIELD_MSG.REQUIRED });
+        expect(validatePatientForm(foreigner, TODAY)).toEqual({ hochieuSo: fieldMessage('hochieuSo', FIELD_MSG.REQUIRED) });
         expect(validatePatientForm({ ...foreigner, hochieuSo: 'C7654323', cccdSo: '012345678901' }, TODAY))
-            .toEqual({ cccdSo: FIELD_MSG.NOT_ALLOWED });
+            .toEqual({ cccdSo: fieldMessage('cccdSo', FIELD_MSG.NOT_ALLOWED) });
         // tre Ngoai kieu duoi 14 tuoi co the di chung ho chieu cua cha me: khong bat buoc
         expect(validatePatientForm({ ...foreigner, ngaysinh: '2020-01-01', hotennguoithan: 'Tanaka Ken',
             nguoithanQuanhe: 'Bố', sodienthoainguoithan: '0901234568' }, TODAY)).toEqual({});
@@ -43,19 +43,19 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
         const grown = { ...minor, ngaysinh: '2008-11-03' };
 
         expect(clearPatientFieldErrors(validatePatientForm(minor, TODAY), 'ngaysinh', grown, TODAY))
-            .toEqual({ diachi: FIELD_MSG.REQUIRED });
+            .toEqual({ diachi: fieldMessage('diachi', FIELD_MSG.REQUIRED) });
         expect(clearPatientFieldErrors(validatePatientForm(grown, TODAY), 'ngaysinh', minor, TODAY))
-            .toEqual({ diachi: FIELD_MSG.REQUIRED });
+            .toEqual({ diachi: fieldMessage('diachi', FIELD_MSG.REQUIRED) });
     });
 
     it('flags invalid dates, gender and overlong administrative fields', () => {
         expect(validatePatientForm(adult({ ngaysinh: '2026-02-30', gioitinh: '4', diachi: 'a'.repeat(1025), nguoithanQuanhe: 'a'.repeat(51) }), TODAY)).toEqual({
-            ngaysinh: FIELD_MSG.INVALID_FORMAT,
-            gioitinh: FIELD_MSG.INVALID_FORMAT,
-            diachi: FIELD_MSG.TOO_LONG,
-            nguoithanQuanhe: FIELD_MSG.TOO_LONG,
+            ngaysinh: fieldMessage('ngaysinh', FIELD_MSG.INVALID_FORMAT),
+            gioitinh: fieldMessage('gioitinh', FIELD_MSG.INVALID_FORMAT),
+            diachi: fieldMessage('diachi', FIELD_MSG.TOO_LONG),
+            nguoithanQuanhe: fieldMessage('nguoithanQuanhe', FIELD_MSG.TOO_LONG),
         });
-        expect(validatePatientForm(adult({ ngaysinh: '1906-11-02' }), TODAY).ngaysinh).toBe(FIELD_MSG.INVALID_FORMAT);
+        expect(validatePatientForm(adult({ ngaysinh: '1906-11-02' }), TODAY).ngaysinh).toBe(fieldMessage('ngaysinh', FIELD_MSG.INVALID_FORMAT));
         expect(validatePatientForm(adult({ ngaysinh: '1906-11-03' }), TODAY).ngaysinh).toBeUndefined();
     });
 
@@ -65,7 +65,7 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
 
     it('requires the province, the ward and the occupation', () => {
         expect(validatePatientForm(adult({ tinhthanh: ' ', xaphuong: '', nghenghiep: '', nghenghiepMa: '' }), TODAY))
-            .toEqual({ tinhthanh: FIELD_MSG.REQUIRED, xaphuong: FIELD_MSG.REQUIRED, nghenghiep: FIELD_MSG.REQUIRED });
+            .toEqual({ tinhthanh: fieldMessage('tinhthanh', FIELD_MSG.REQUIRED), xaphuong: fieldMessage('xaphuong', FIELD_MSG.REQUIRED), nghenghiep: fieldMessage('nghenghiep', FIELD_MSG.REQUIRED) });
     });
 
     it('does not require a Vietnamese province or ward for a foreigner', () => {
@@ -74,20 +74,20 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
             cccdSo: '', hochieuSo: 'C7654323',
         });
         expect(validatePatientForm(foreigner, TODAY)).toEqual({});
-        expect(validatePatientForm({ ...foreigner, diachi: '' }, TODAY)).toEqual({ diachi: FIELD_MSG.REQUIRED });
+        expect(validatePatientForm({ ...foreigner, diachi: '' }, TODAY)).toEqual({ diachi: fieldMessage('diachi', FIELD_MSG.REQUIRED) });
     });
 
     it('requires the phone from 18 years old', () => {
         expect(validatePatientForm(adult({ ngaysinh: '2008-11-03', sodienthoai: '' }), TODAY))
-            .toEqual({ sodienthoai: FIELD_MSG.REQUIRED });
+            .toEqual({ sodienthoai: fieldMessage('sodienthoai', FIELD_MSG.REQUIRED) });
     });
 
     it('requires guardian name, relationship and relative phone under 18 but not the patient phone', () => {
         const errors = validatePatientForm(adult({ ngaysinh: '2008-11-04', sodienthoai: '' }), TODAY);
         expect(errors).toEqual({
-            hotennguoithan: FIELD_MSG.REQUIRED,
-            nguoithanQuanhe: FIELD_MSG.REQUIRED,
-            sodienthoainguoithan: FIELD_MSG.REQUIRED,
+            hotennguoithan: fieldMessage('hotennguoithan', FIELD_MSG.REQUIRED),
+            nguoithanQuanhe: fieldMessage('nguoithanQuanhe', FIELD_MSG.REQUIRED),
+            sodienthoainguoithan: fieldMessage('sodienthoainguoithan', FIELD_MSG.REQUIRED),
         });
     });
 
@@ -96,21 +96,21 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
             hoten: 'A'.repeat(101), cccdSo: '123', hochieuSo: 'C-1', sodienthoai: '090123456', ngaysinh: '1900-01-01',
         }), TODAY);
         expect(errors).toEqual({
-            hoten: FIELD_MSG.TOO_LONG,
-            cccdSo: FIELD_MSG.INVALID_FORMAT,
-            hochieuSo: FIELD_MSG.INVALID_FORMAT,
-            sodienthoai: FIELD_MSG.INVALID_FORMAT,
-            ngaysinh: FIELD_MSG.INVALID_FORMAT,
+            hoten: fieldMessage('hoten', FIELD_MSG.TOO_LONG),
+            cccdSo: fieldMessage('cccdSo', FIELD_MSG.INVALID_FORMAT),
+            hochieuSo: fieldMessage('hochieuSo', FIELD_MSG.INVALID_FORMAT),
+            sodienthoai: fieldMessage('sodienthoai', FIELD_MSG.INVALID_FORMAT),
+            ngaysinh: fieldMessage('ngaysinh', FIELD_MSG.INVALID_FORMAT),
         });
     });
 
     it('rejects names with numbers or special characters', () => {
         expect(validatePatientForm(adult({ hoten: 'Nguyễn Văn A 123' }), TODAY).hoten)
-            .toBe(FIELD_MSG.INVALID_FORMAT);
+            .toBe(fieldMessage('hoten', FIELD_MSG.INVALID_FORMAT));
         expect(validatePatientForm(adult({ hoten: 'Trần Thị B @#!' }), TODAY).hoten)
-            .toBe(FIELD_MSG.INVALID_FORMAT);
+            .toBe(fieldMessage('hoten', FIELD_MSG.INVALID_FORMAT));
         expect(validatePatientForm(adult({ hoten: '---' }), TODAY).hoten)
-            .toBe(FIELD_MSG.INVALID_FORMAT);
+            .toBe(fieldMessage('hoten', FIELD_MSG.INVALID_FORMAT));
     });
 
     it('accepts valid Vietnamese names with accents, apostrophes and hyphens', () => {
@@ -121,21 +121,21 @@ describe('validatePatientForm (UC-37 steps 4–5)', () => {
 
     it('rejects guardian names with numbers or special characters', () => {
         expect(validatePatientForm(adult({ hotennguoithan: 'Người thân 123' }), TODAY).hotennguoithan)
-            .toBe(FIELD_MSG.INVALID_FORMAT);
+            .toBe(fieldMessage('hotennguoithan', FIELD_MSG.INVALID_FORMAT));
         expect(validatePatientForm(adult({ hotennguoithan: 'Nguyễn Văn B' }), TODAY).hotennguoithan)
             .toBeUndefined();
     });
 
     it('rejects a birth date in the future', () => {
-        expect(validatePatientForm(adult({ ngaysinh: '2026-11-04' }), TODAY).ngaysinh).toBe(FIELD_MSG.INVALID_FORMAT);
+        expect(validatePatientForm(adult({ ngaysinh: '2026-11-04' }), TODAY).ngaysinh).toBe(fieldMessage('ngaysinh', FIELD_MSG.INVALID_FORMAT));
     });
 
     it('accepts an empty or valid email and rejects a wrong or too long one', () => {
         expect(validatePatientForm(adult({ email: '' }), TODAY).email).toBeUndefined();
         expect(validatePatientForm(adult({ email: ' an@example.com ' }), TODAY).email).toBeUndefined();
-        expect(validatePatientForm(adult({ email: 'an@example' }), TODAY).email).toBe(FIELD_MSG.INVALID_FORMAT);
-        expect(validatePatientForm(adult({ email: 'an example@x.vn' }), TODAY).email).toBe(FIELD_MSG.INVALID_FORMAT);
-        expect(validatePatientForm(adult({ email: `${'a'.repeat(92)}@mail.com` }), TODAY).email).toBe(FIELD_MSG.TOO_LONG);
+        expect(validatePatientForm(adult({ email: 'an@example' }), TODAY).email).toBe(fieldMessage('email', FIELD_MSG.INVALID_FORMAT));
+        expect(validatePatientForm(adult({ email: 'an example@x.vn' }), TODAY).email).toBe(fieldMessage('email', FIELD_MSG.INVALID_FORMAT));
+        expect(validatePatientForm(adult({ email: `${'a'.repeat(92)}@mail.com` }), TODAY).email).toBe(fieldMessage('email', FIELD_MSG.TOO_LONG));
     });
 });
 
@@ -151,7 +151,7 @@ describe('patientForm helpers', () => {
 
     it('maps backend validation codes to field messages', () => {
         expect(serverFieldErrors({ sodienthoai: 'REQUIRED', cccdSo: 'INVALID_FORMAT', other: 'X' }))
-            .toEqual({ sodienthoai: FIELD_MSG.REQUIRED, cccdSo: FIELD_MSG.INVALID_FORMAT });
+            .toEqual({ sodienthoai: fieldMessage('sodienthoai', FIELD_MSG.REQUIRED), cccdSo: fieldMessage('cccdSo', FIELD_MSG.INVALID_FORMAT) });
     });
 
     it('turns a stored profile into form values (UC-38 step 2)', () => {
@@ -201,8 +201,8 @@ describe('dan toc: chi chon ten, ma tu dien', () => {
     });
 
     it('reports a missing code on the ethnicity field', () => {
-        expect(validatePatientForm(adult({ dantocMa: '' }), TODAY)).toEqual({ dantoc: FIELD_MSG.REQUIRED });
-        expect(serverFieldErrors({ dantocMa: 'REQUIRED' })).toEqual({ dantoc: FIELD_MSG.REQUIRED });
+        expect(validatePatientForm(adult({ dantocMa: '' }), TODAY)).toEqual({ dantoc: fieldMessage('dantoc', FIELD_MSG.REQUIRED) });
+        expect(serverFieldErrors({ dantocMa: 'REQUIRED' })).toEqual({ dantoc: fieldMessage('dantoc', FIELD_MSG.REQUIRED) });
     });
 });
 
@@ -230,7 +230,7 @@ describe('nghe nghiep: chi chon ten, ma tu dien', () => {
     });
 
     it('reports a backend error on the occupation code under the occupation field', () => {
-        expect(serverFieldErrors({ nghenghiepMa: 'TOO_LONG' })).toEqual({ nghenghiep: FIELD_MSG.TOO_LONG });
+        expect(serverFieldErrors({ nghenghiepMa: 'TOO_LONG' })).toEqual({ nghenghiep: fieldMessage('nghenghiep', FIELD_MSG.TOO_LONG) });
     });
 });
 
@@ -261,18 +261,18 @@ describe('ngoai kieu: chi chon nuoc khi nghe nghiep la Ngoai kieu, ma tu dien', 
     });
 
     it('requires a listed country for a foreigner', () => {
-        expect(validatePatientForm(foreigner(), TODAY)).toEqual({ ngoaikieu: FIELD_MSG.REQUIRED });
-        expect(validatePatientForm(foreigner({ ngoaikieu: 'Úc' }), TODAY)).toEqual({ ngoaikieu: FIELD_MSG.INVALID_FORMAT });
+        expect(validatePatientForm(foreigner(), TODAY)).toEqual({ ngoaikieu: fieldMessage('ngoaikieu', FIELD_MSG.REQUIRED) });
+        expect(validatePatientForm(foreigner({ ngoaikieu: 'Úc' }), TODAY)).toEqual({ ngoaikieu: fieldMessage('ngoaikieu', FIELD_MSG.INVALID_FORMAT) });
         expect(validatePatientForm(foreigner({ ngoaikieu: 'Nhật', ngoaikieuMa: '16' }), TODAY)).toEqual({});
     });
 
     it('rejects a country for someone who is not a foreigner', () => {
-        expect(validatePatientForm(adult({ ngoaikieu: 'Nhật' }), TODAY)).toEqual({ ngoaikieu: FIELD_MSG.INVALID_FORMAT });
+        expect(validatePatientForm(adult({ ngoaikieu: 'Nhật' }), TODAY)).toEqual({ ngoaikieu: fieldMessage('ngoaikieu', FIELD_MSG.INVALID_FORMAT) });
         expect(validatePatientForm(adult(), TODAY)).toEqual({});
     });
 
     it('reports a backend error on the country code under the country field', () => {
-        expect(serverFieldErrors({ ngoaikieuMa: 'TOO_LONG' })).toEqual({ ngoaikieu: FIELD_MSG.TOO_LONG });
+        expect(serverFieldErrors({ ngoaikieuMa: 'TOO_LONG' })).toEqual({ ngoaikieu: fieldMessage('ngoaikieu', FIELD_MSG.TOO_LONG) });
     });
 });
 
@@ -283,7 +283,7 @@ describe('validateKeyword (UC-35 step 4)', () => {
         ['INSURANCE_CARD', 'DN4010123456789'],
         ['PATIENT_CODE', 'BN0000'],
         ['PATIENT_CODE', '01'],
-        ['PHONE', '4567'],
+        ['PHONE', '0912000111'],
         ['NAME', 'An'],
     ])('accepts a valid %s', (type, keyword) => {
         expect(validateKeyword(type, ` ${keyword} `)).toBe('');
@@ -298,6 +298,7 @@ describe('validateKeyword (UC-35 step 4)', () => {
         ['PATIENT_CODE', 'BN#0001'],
         ['PHONE', '090'],
         ['PHONE', '09012345678'],
+        ['PHONE', '091200011'],
         ['NAME', 'A'],
         ['NAME', 'A'.repeat(101)],
     ])('rejects an invalid %s', (type, keyword) => {

@@ -52,10 +52,10 @@ public interface PatientRepository extends JpaRepository<Patient, UUID> {
     Page<Patient> findAllByHochieuSoIgnoreCase(String hochieuSo, Pageable pageable);
 
     // UC-35: lay benh nhan theo ma benh nhan (BR-12)
-    Page<Patient> findAllByMabenhnhanContainingIgnoreCase(String mabenhnhan, Pageable pageable);
+    Page<Patient> findAllByMabenhnhanIgnoreCase(String mabenhnhan, Pageable pageable);
 
     // UC-35: lay benh nhan theo SDT (BR-12)
-    Page<Patient> findAllBySodienthoaiContaining(String sodienthoai, Pageable pageable);
+    Page<Patient> findAllBySodienthoai(String sodienthoai, Pageable pageable);
 
     // UC-35: tim theo the BHYT da dung (BR-110)
     // tim benh nhan theo the BHYT da dung o cac lan kham truoc (khop dung)

@@ -9,6 +9,8 @@ import { PatientRow } from './PatientRow';
 import { PatientSearchForm } from './PatientSearchForm';
 
 const PAGE_SIZE = 20;
+// UC-35 buoc 6, AF-04: ket qua tim kiem hien toi da 50 benh nhan, khong phan trang
+const SEARCH_LIMIT = 50;
 const PAGE_BUTTON_CLASS =
     'flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-300';
 
@@ -34,20 +36,12 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
         [navigate]
     );
 
-    // xoa ket qua dang hien
-    const clearResults = useCallback(() => {
-        setPatients([]);
-        setTotalElements(0);
-        setPageNumber(0);
-        setLastSearch(null);
-    }, []);
-
     // tai 1 trang benh nhan: khong tim thi lay het, co tim thi gui kem loai tim
     const fetchPatients = useCallback(async (search, pageToLoad = 0) => {
         setLoading(true);
         setLoadError('');
         try {
-            const res = await patientApi.list({ page: pageToLoad, size: PAGE_SIZE, ...(search ?? {}) });
+            const res = await patientApi.list({ page: search ? 0 : pageToLoad, size: search ? SEARCH_LIMIT : PAGE_SIZE, ...(search ?? {}) });
             const page = res?.data ?? res;
             const list = page?.content || (Array.isArray(page) ? page : []);
             // chi 1 ket qua van hien trong danh sach, khong tu mo ho so
@@ -58,15 +52,15 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
         } catch (err) {
             const message = searchErrorMessage(err);
             if (err?.errorResponse?.details?.keyword) {
+                // EF-01: bao loi duoi o tu khoa, giu nguyen danh sach dang hien
                 setKeywordError(message);
-                clearResults();
             } else {
                 setLoadError(message);
             }
         } finally {
             setLoading(false);
         }
-    }, [clearResults, patientApi]);
+    }, [patientApi]);
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -80,11 +74,8 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
         event.preventDefault();
         const error = validateKeyword(searchType, keyword);
         setKeywordError(error);
-        if (error) {
-            // tu khoa sai thi xoa ket qua cu
-            clearResults();
-            return;
-        }
+        // EF-01: tu khoa sai thi khong tim, giu nguyen danh sach dang hien
+        if (error) return;
         void fetchPatients({ type: searchType, keyword: keyword.trim() });
     };
 
@@ -200,9 +191,14 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
                 <div className="flex items-center justify-between border-b border-slate-100 p-5">
                     <div>
                         <h2 className="font-bold text-slate-800">{lastSearch ? 'Kết quả tìm kiếm' : 'Danh sách bệnh nhân'}</h2>
-                        <p className="mt-1 text-sm text-slate-500">Có {totalElements} bệnh nhân</p>
+                        <p className="mt-1 text-sm text-slate-500">Có {lastSearch ? patients.length : totalElements} bệnh nhân</p>
                     </div>
                 </div>
+                {lastSearch && totalElements > SEARCH_LIMIT && (
+                    <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">
+                        {SEARCH_MSG.TOO_MANY}
+                    </p>
+                )}
 
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1100px] text-left">
@@ -268,7 +264,7 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
                     </table>
                 </div>
 
-                {totalElements > 0 && (
+                {!lastSearch && totalElements > 0 && (
                     <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-sm text-slate-500 sm:flex-row">
                         <span>Hiển thị {firstRow}–{lastRow} trên tổng số {totalElements} bệnh nhân</span>
                         <nav aria-label="Phân trang" className="flex items-center gap-1.5">

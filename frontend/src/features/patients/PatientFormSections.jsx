@@ -1,4 +1,4 @@
-import { MAX_NAME_LENGTH, countryOptions, ethnicityOptions, isForeigner, occupationOptions } from './usePatientForm';
+import { countryOptions, ethnicityOptions, isForeigner, occupationOptions } from './usePatientForm';
 import { clinicToday } from '../visits/useVisitForm';
 import defaultAdministrativeUnitApi from './administrativeUnitApi';
 import { Field, SelectField } from './PatientFormFields';
@@ -52,7 +52,6 @@ export function PatientFormSections({
                             onChange={handleChange}
                             onBlur={handleBlur}
                             required
-                            maxLength={MAX_NAME_LENGTH}
                             placeholder="Nhập họ và tên"
                         />
 
@@ -253,7 +252,6 @@ export function PatientFormSections({
                                 onChange={handleChange}
                                 onBlur={handleBlur}
                                 required
-                                maxLength={1024}
                                 placeholder="Số nhà, đường, thôn/xóm..."
                             />
                         </div>
@@ -280,7 +278,6 @@ export function PatientFormSections({
                             onChange={handleChange}
                             onBlur={handleBlur}
                             required={minor}
-                            maxLength={255}
                             placeholder="Họ tên người liên hệ"
                         />
 
@@ -325,7 +322,6 @@ export function PatientFormSections({
                                 errors={fieldErrors}
                                 onChange={handleChange}
                                 onBlur={handleBlur}
-                                maxLength={1024}
                                 placeholder="Địa chỉ người thân"
                             />
                         </div>
