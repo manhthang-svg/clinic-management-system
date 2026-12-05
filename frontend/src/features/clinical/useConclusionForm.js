@@ -7,7 +7,7 @@
 export const LIMITS = { secondary: 12 };
 
 export const EMPTY_CONCLUSION = {
-    diagnosis: '', main: null, secondary: [], treatmentPlan: '', treatmentResult: '', advice: '', summary: '', note: '',
+    main: null, secondary: [], treatmentPlan: '', treatmentResult: '', advice: '', summary: '', note: '',
 };
 
 // MSG64, MSG65, MSG66 and MSG68 wording: ASSUMPTION where the catalogue has none.
@@ -35,16 +35,15 @@ export const MSG = {
 };
 
 const LABELS = {
-    diagnosis: 'Chẩn đoán kết luận', main: 'Bệnh chính (ICD-10)', treatmentPlan: 'Hướng điều trị',
+    main: 'Bệnh chính (ICD-10)', treatmentPlan: 'Hướng điều trị',
     treatmentResult: 'Kết quả điều trị', advice: 'Lời dặn', summary: 'Tóm tắt bệnh án', note: 'Ghi chú',
 };
 
-const REQUIRED_TEXT = ['diagnosis', 'treatmentPlan', 'advice'];
+const REQUIRED_TEXT = ['treatmentPlan', 'advice'];
 
 /** The form as loaded from the API response. */
 export function formFromResponse(data) {
     return {
-        diagnosis: data?.diagnosis ?? '',
         main: data?.mainDiagnosis ?? null,
         secondary: data?.secondaryDiagnoses ?? [],
         treatmentPlan: data?.treatmentPlan ?? '',
@@ -72,10 +71,19 @@ export function validateConclusion(form) {
     return errors;
 }
 
+// Chan doan (CV 365 III.13) khong nhap tay nua: ghep ten benh chinh roi cac benh kem theo,
+// vd "Viêm ruột do Salmonella; Viêm ruột do vi khuẩn Yersinia enterocolitica".
+export function diagnosisText(form) {
+    return [form.main, ...form.secondary]
+        .map((item) => item?.name?.trim())
+        .filter(Boolean)
+        .join('; ');
+}
+
 export function toPayload(form, version, confirmDiscouragedMain = false) {
     const text = (value) => value.trim() || null;
     return {
-        diagnosis: form.diagnosis.trim(),
+        diagnosis: diagnosisText(form),
         mainIcd10Code: form.main?.code ?? null,
         secondaryIcd10Codes: form.secondary.map((item) => item.code),
         treatmentPlan: form.treatmentPlan.trim(),
@@ -89,7 +97,7 @@ export function toPayload(form, version, confirmDiscouragedMain = false) {
 }
 
 const FIELD_OF = {
-    diagnosis: 'diagnosis', treatmentPlan: 'treatmentPlan', advice: 'advice', summary: 'summary', note: 'note',
+    diagnosis: 'main', treatmentPlan: 'treatmentPlan', advice: 'advice', summary: 'summary', note: 'note',
     treatmentResult: 'treatmentResult', secondaryIcd10Codes: 'secondary',
 };
 

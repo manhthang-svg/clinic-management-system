@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
 import { ConclusionPanel } from './ConclusionPanel';
-import { MSG, conclusionError, toPayload, validateConclusion, EMPTY_CONCLUSION } from './useConclusionForm';
+import { MSG, conclusionError, diagnosisText, toPayload, validateConclusion, EMPTY_CONCLUSION } from './useConclusionForm';
 
 const emptyForm = {
     visitId: 'v1', medicalRecordId: 'r1', conclusionId: null, version: null,
@@ -28,7 +28,6 @@ function api(overrides = {}) {
 }
 
 async function fillRequired(user) {
-    await user.type(screen.getByLabelText(/^Chẩn đoán/), 'Viêm họng cấp do liên cầu');
     await user.type(screen.getByLabelText(/^Bệnh chính/), 'J02');
     await user.click(await screen.findByRole('option', { name: /J02\.0/ }));
     await user.type(screen.getByLabelText(/^Hướng điều trị/), 'Kháng sinh 7 ngày');
@@ -46,6 +45,8 @@ describe('ConclusionPanel (UC-56)', () => {
         // CV 365 III.31.1: "Kết quả điều trị" is optional free text (V63).
         expect(screen.getByLabelText(/^Kết quả điều trị/)).toHaveValue('');
         expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+        // The diagnosis is built from the ICD-10 pickers: no "Chẩn đoán kết luận" field.
+        expect(screen.queryByLabelText(/^Chẩn đoán kết luận/)).not.toBeInTheDocument();
     });
 
     it('saves the conclusion without a treatment result (first visit)', async () => {
@@ -54,7 +55,6 @@ describe('ConclusionPanel (UC-56)', () => {
         render(<ConclusionPanel visitId="v1" api={client} />);
         await screen.findByText('Viêm họng');
 
-        await user.type(screen.getByLabelText(/^Chẩn đoán/), 'Viêm họng cấp do liên cầu');
         await user.type(screen.getByLabelText(/^Bệnh chính/), 'J02');
         await user.click(await screen.findByRole('option', { name: /J02\.0/ }));
         await user.type(screen.getByLabelText(/^Hướng điều trị/), 'Kháng sinh 7 ngày');
@@ -73,7 +73,6 @@ describe('ConclusionPanel (UC-56)', () => {
         await user.click(screen.getByRole('button', { name: 'Lưu kết luận' }));
 
         expect(screen.getByRole('alert')).toHaveTextContent(MSG.CHECK_FIELDS);
-        expect(screen.getByText('Trường Chẩn đoán kết luận là bắt buộc.')).toBeInTheDocument();
         expect(screen.getByText(MSG.MAIN_REQUIRED)).toBeInTheDocument();
         expect(client.saveConclusion).not.toHaveBeenCalled();
     });
@@ -89,7 +88,7 @@ describe('ConclusionPanel (UC-56)', () => {
         await user.click(screen.getByRole('button', { name: 'Lưu kết luận' }));
 
         expect(client.saveConclusion).toHaveBeenCalledWith('v1', expect.objectContaining({
-            diagnosis: 'Viêm họng cấp do liên cầu', mainIcd10Code: 'J02.0', secondaryIcd10Codes: [],
+            diagnosis: 'Viêm họng do liên cầu', mainIcd10Code: 'J02.0', secondaryIcd10Codes: [],
             treatmentPlan: 'Kháng sinh 7 ngày', treatmentResult: 'Đỡ sốt', advice: 'Uống nhiều nước',
             confirmDiscouragedMain: false, version: null,
         }));
@@ -144,18 +143,26 @@ describe('ConclusionPanel (UC-56)', () => {
 describe('conclusionForm', () => {
     it('refuses the main diagnosis repeated as a secondary one (MSG64)', () => {
         const form = {
-            ...EMPTY_CONCLUSION, diagnosis: 'A', treatmentPlan: 'B', advice: 'C', treatmentResult: 'Khỏi',
+            ...EMPTY_CONCLUSION, treatmentPlan: 'B', advice: 'C', treatmentResult: 'Khỏi',
             main: { code: 'J02.0', name: 'x' }, secondary: [{ code: 'J02.0', name: 'x' }],
         };
         expect(validateConclusion(form)).toEqual({ secondary: MSG.MAIN_REQUIRED });
     });
 
-    it('takes any diagnosis text but refuses one made only of spaces (MSG02)', () => {
-        const base = {
-            ...EMPTY_CONCLUSION, treatmentPlan: 'B', advice: 'C', main: { code: 'J02.0', name: 'x' },
+    it('builds the diagnosis from the main then the secondary diagnoses, separated by "; "', () => {
+        const form = {
+            ...EMPTY_CONCLUSION, treatmentPlan: 'B', advice: 'C',
+            main: { code: 'A02.0', name: 'Viêm ruột do Salmonella' },
+            secondary: [
+                { code: 'A04.6', name: 'Viêm ruột do vi khuẩn Yersinia enterocolitica' },
+                { code: 'A04.7', name: 'Viêm ruột do vi khuẩn Clostridium difficile' },
+            ],
         };
-        expect(validateConclusion({ ...base, diagnosis: 'Viêm họng cấp mức độ nhẹ, theo dõi viêm amidan' })).toEqual({});
-        expect(validateConclusion({ ...base, diagnosis: '   ' })).toEqual({ diagnosis: MSG.required('Chẩn đoán kết luận') });
+        expect(diagnosisText(form)).toBe(
+            'Viêm ruột do Salmonella; Viêm ruột do vi khuẩn Yersinia enterocolitica; Viêm ruột do vi khuẩn Clostridium difficile');
+        expect(toPayload(form, null).diagnosis).toBe(diagnosisText(form));
+        expect(diagnosisText({ ...EMPTY_CONCLUSION, main: { code: 'J02.0', name: 'Viêm họng' } })).toBe('Viêm họng');
+        expect(validateConclusion(form)).toEqual({});
     });
 
     it('places an ICD-10 error under the picker holding the code (MSG40, MSG110, MSG111)', () => {
@@ -184,7 +191,7 @@ describe('conclusionForm', () => {
     });
 
     it('sends empty optional texts as null', () => {
-        const payload = toPayload({ ...EMPTY_CONCLUSION, diagnosis: ' A ', main: { code: 'J02.0' }, summary: '  ' }, 3);
+        const payload = toPayload({ ...EMPTY_CONCLUSION, main: { code: 'J02.0', name: 'A' }, summary: '  ' }, 3);
         expect(payload).toMatchObject({ diagnosis: 'A', mainIcd10Code: 'J02.0', summary: null, note: null, version: 3 });
     });
 });

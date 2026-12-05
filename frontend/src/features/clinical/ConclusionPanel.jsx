@@ -266,9 +266,6 @@ export function ConclusionPanel({ visitId, api = defaultVisitApi, onSaved, onClo
                 {pageError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{pageError}</p>}
                 {locked && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{MSG.DIAGNOSES_LOCKED}</p>}
 
-                {/* CV 365 III.13: the Doctor's own words; the ICD-10 codes are picked below (III.14 is built from them). */}
-                <TextField label="Chẩn đoán kết luận" required value={form.diagnosis} onChange={set('diagnosis')} error={errors.diagnosis} placeholder="VD: Viêm họng cấp mức độ nhẹ, theo dõi viêm amidan" />
-
                 <div className="grid gap-4 lg:grid-cols-2">
                     <IcdPicker
                         label="Bệnh chính (ICD-10)"
