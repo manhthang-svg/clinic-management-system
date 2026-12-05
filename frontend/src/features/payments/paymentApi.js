@@ -25,6 +25,13 @@ export const paymentApi = {
     },
 
     // UC-72: lay noi dung in phieu thu (ghi log in)
+    // phieu chi dinh CLS cua phieu thu CLS da thu (co phong thuc hien)
+    prepareOrderPrint(id) {
+        return apiClient.request(`/payments/${encodeURIComponent(id)}/commands/prepare-order-print`, {
+            method: 'POST',
+        });
+    },
+
     prepareReceiptPrint(id) {
         return apiClient.request(`/payments/${encodeURIComponent(id)}/commands/prepare-receipt-print`, {
             method: 'POST',

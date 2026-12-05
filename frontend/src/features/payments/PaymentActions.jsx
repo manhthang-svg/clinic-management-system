@@ -1,6 +1,11 @@
 import { Link } from 'react-router';
 import { ArrowLeft, Printer, Banknote, QrCode } from 'lucide-react';
 import { PRINT_MSG, MSG } from './paymentData';
+import paymentApi from './paymentApi';
+import { PrintOrderButton } from '../clinical/ParaclinicalOrderSlip';
+
+// nut in phieu chi dinh dung chung voi bac si, chi khac API lay phieu
+const orderPrintApi = { prepareParaclinicalOrderPrint: (id) => paymentApi.prepareOrderPrint(id) };
 
 export function PaymentActions({ handleOpenPayosQr, handlePrint, isPrintable, openQueueTicket, payment, setCashModalOpen, ticketVisitId }) {
   return (
@@ -28,6 +33,10 @@ export function PaymentActions({ handleOpenPayosQr, handlePrint, isPrintable, op
                 >
                     <Printer size={16} /> In phiếu khám
                 </button>
+            )}
+            {/* Phieu CLS da thu: in phieu chi dinh co phong thuc hien de benh nhan di lam */}
+            {payment.type === 'PARACLINICAL_FEE' && isPrintable && (
+                <PrintOrderButton orderId={payment.id} api={orderPrintApi} />
             )}
             {!isPrintable && (
                 <span className="text-xs text-slate-500">{PRINT_MSG.NOT_PAID}</span>

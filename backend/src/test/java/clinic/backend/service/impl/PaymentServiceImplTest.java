@@ -277,6 +277,8 @@ class PaymentServiceImplTest {
         cancelled.cancelAtEndOfDay(NOW);
 
         when(paymentRepository.findById(cls.getId())).thenReturn(Optional.of(cls));
+        // The visit bill is shown for an insurance visit only.
+        when(visitRepository.findById(VISIT_ID)).thenReturn(Optional.of(insuranceVisit(VisitStatus.WAITING_PARACLINICAL)));
         when(paymentRepository.findByVisitId(VISIT_ID)).thenReturn(List.of(cls, cancelled, examFee));
         when(medicalServiceRepository.findAllById(any())).thenReturn(List.of(exam, blood, echo));
 
@@ -288,6 +290,20 @@ class PaymentServiceImplTest {
         assertThat(bill.lines().getFirst().receiptNumber()).isEqualTo("PT20261028-HD1");
         assertThat(bill.totalAmount()).isEqualByComparingTo("310000");
         assertThat(bill.patientTotalAmount()).isEqualByComparingTo("310000");
+    }
+
+    @Test
+    void showsOnlyTheReceiptItselfForASelfPaidVisit() {
+        Payment cls = Payment.createParaclinicalFee(UUID.randomUUID(), NOW, "HD2", VISIT_ID,
+                BigDecimal.valueOf(90000), BigDecimal.ZERO, BigDecimal.valueOf(90000));
+        when(paymentRepository.findById(cls.getId())).thenReturn(Optional.of(cls));
+        when(visitRepository.findById(VISIT_ID)).thenReturn(Optional.empty());
+
+        var response = service.getPaymentById(cls.getId());
+
+        assertThat(response.paymentCode()).isEqualTo("HD2");
+        assertThat(response.visitBill()).isNull();
+        verify(paymentRepository, never()).findByVisitId(VISIT_ID);
     }
 
     @Test

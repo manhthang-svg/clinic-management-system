@@ -6,6 +6,7 @@ import java.util.UUID;
 import clinic.backend.dto.request.ConfirmPayOSResultRequest;
 import clinic.backend.dto.request.ConfirmPaymentRequest;
 import clinic.backend.dto.response.ApiResponse;
+import clinic.backend.dto.response.ParaclinicalOrderPrintResponse;
 import clinic.backend.dto.response.PayOSResultResponse;
 import clinic.backend.dto.response.PaymentHistoryResponse;
 import clinic.backend.dto.response.PaymentQrResponse;
@@ -15,6 +16,7 @@ import clinic.backend.enums.PaymentMethod;
 import clinic.backend.enums.PaymentStatus;
 import clinic.backend.enums.PaymentType;
 import clinic.backend.security.user.StaffPrincipal;
+import clinic.backend.service.ParaclinicalOrderPrintService;
 import clinic.backend.service.PayOSPaymentService;
 import clinic.backend.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,6 +48,7 @@ public class PaymentController {
 
     private final PayOSPaymentService payOSPaymentService;
     private final PaymentService paymentService;
+    private final ParaclinicalOrderPrintService paraclinicalOrderPrintService;
 
     // UC-70: danh sach / tim kiem phieu thu (loc trang thai, loai, khoang ngay)
     @PreAuthorize("hasRole('CASHIER')")
@@ -103,6 +106,14 @@ public class PaymentController {
             @PathVariable UUID paymentId
     ) {
         return ApiResponse.success(paymentService.getPaymentById(paymentId));
+    }
+
+    // Thu ngan in phieu chi dinh CLS sau khi da thu: phieu co phong thuc hien da xep (BR-28)
+    @PreAuthorize("hasRole('CASHIER')")
+    @PostMapping("/{paymentId}/commands/prepare-order-print")
+    @Operation(summary = "In phiếu chỉ định cận lâm sàng của phiếu thu CLS đã thanh toán")
+    public ApiResponse<ParaclinicalOrderPrintResponse> prepareOrderPrint(@PathVariable UUID paymentId) {
+        return ApiResponse.success(paraclinicalOrderPrintService.preparePrintForReceipt(paymentId));
     }
 
     // UC-72 buoc 1-4: chi in phieu da thu / mien phi, tu lan 2 la ban sao, ghi audit (BR-37)
