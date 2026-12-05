@@ -1,7 +1,7 @@
 import { code128Widths } from './technicianData';
 
-// ve ma vach dang SVG, chu ben duoi
-export function Barcode({ value, height = 34, module = 1.2 }) {
+// ve ma vach dang SVG, chu ben duoi (showValue = false thi khong in chu)
+export function Barcode({ value, height = 34, module = 1.2, showValue = true }) {
   const widths = code128Widths(value);
   const bars = [];
   let x = 10 * module; // quiet zone
@@ -15,7 +15,7 @@ export function Barcode({ value, height = 34, module = 1.2 }) {
       <svg role="img" aria-label={`Mã vạch ${value}`} width={total} height={height} viewBox={`0 0 ${total} ${height}`} fill="#000">
         {bars}
       </svg>
-      <figcaption className="text-[11px] font-mono tracking-wider">{value}</figcaption>
+      {showValue && <figcaption className="text-[11px] font-mono tracking-wider">{value}</figcaption>}
     </figure>
   );
 }

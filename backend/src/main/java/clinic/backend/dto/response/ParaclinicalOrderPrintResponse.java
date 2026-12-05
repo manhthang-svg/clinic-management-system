@@ -47,7 +47,10 @@ public record ParaclinicalOrderPrintResponse(
             VisitDoituongbnLoai visitType,
             String insuranceCardNumber,
             // Full date of birth, so the slip can print the age in years and months.
-            LocalDate dateOfBirth
+            LocalDate dateOfBirth,
+            // The insurance card's validity, printed as "Hạn thẻ: từ … đến …"; null for a self-paid visit.
+            LocalDate insuranceValidFrom,
+            LocalDate insuranceValidTo
     ) {
     }
 

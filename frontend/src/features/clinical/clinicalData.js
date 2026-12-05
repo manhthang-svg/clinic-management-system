@@ -54,7 +54,6 @@ export function toServiceList(response) {
     return response?.content || [];
 }
 
-const TYPE_ORDER = Object.keys(TYPE_LABEL);
 
 /** Service groups present in the catalogue, sorted by name, for the group filter. */
 export function groupOptions(services) {
@@ -74,7 +73,8 @@ export function filterServices(services, { keyword = '', type = '', groupId = ''
             || service.code?.toLocaleLowerCase('vi').includes(term))
         .filter((service) => !type || service.type === type)
         .filter((service) => !groupId || service.serviceGroupId === groupId)
-        .sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
+        // Mã dịch vụ tăng dần; numeric để "XN-SH-010" đứng sau "XN-SH-002".
+        .sort((a, b) => (a.code ?? '').localeCompare(b.code ?? '', 'vi', { numeric: true }));
 }
 
 /**

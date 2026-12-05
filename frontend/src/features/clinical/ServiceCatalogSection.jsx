@@ -50,7 +50,7 @@ export function ServiceCatalogSection({ changeFilter, currentPage, group, groupI
     <section aria-labelledby="cls-catalog-title" className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 id="cls-catalog-title" className="text-sm font-bold">Danh sách dịch vụ</h2>
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
             <label htmlFor={searchId} className="sr-only">Tìm dịch vụ</label>
             <span className="relative min-w-56 flex-1">
                 <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -76,14 +76,14 @@ export function ServiceCatalogSection({ changeFilter, currentPage, group, groupI
         </div>
 
         {!loading && (
-            <p aria-live="polite" data-testid="cls-count" className="mt-3 text-xs text-slate-500">
+            <p aria-live="polite" data-testid="cls-count" className="pt-4 pb-1 text-xs text-slate-500">
                 Hiển thị <strong className="text-slate-700">{rows.length}</strong>
                 {rows.length !== services.length && <> / {services.length}</>} dịch vụ
                 {selectedIds.length > 0 && <> · Đã chọn <strong className="text-teal-700">{selectedIds.length}</strong></>}
             </p>
         )}
 
-        <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-[640px] text-xs">
                 <thead className="bg-slate-50">
                     <tr>

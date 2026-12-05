@@ -124,6 +124,8 @@ class ParaclinicalOrderPrintServiceImplTest {
         assertThat(slip.patient().fullName()).isEqualTo("Nguyễn Văn A");
         assertThat(slip.patient().age()).isEqualTo(46);
         assertThat(slip.patient().insuranceCardNumber()).isNull();
+        assertThat(slip.patient().insuranceValidFrom()).isNull();
+        assertThat(slip.patient().insuranceValidTo()).isNull();
         // BR-50-04: sheets ordered by room code; BR-50-05: the cancelled ultrasound is left out
         assertThat(slip.sheets())
                 .extracting(s -> s.index(), s -> s.total(), s -> s.room().roomName(), s -> s.room().location())
@@ -135,6 +137,23 @@ class ParaclinicalOrderPrintServiceImplTest {
         assertThat(slip.sheets().get(1).services()).extracting(s -> s.machidinh())
                 .containsExactly("CD0000000042-02", "CD0000000042-03");
 
+    }
+
+    @Test
+    void printsTheInsuranceCardAndItsValidityForAnInsuranceVisit() {
+        org.springframework.test.util.ReflectionTestUtils.setField(visit, "doituongbnLoai", VisitDoituongbnLoai.BHYT);
+        org.springframework.test.util.ReflectionTestUtils.setField(visit, "mabhyt", "DN4017000000104");
+        org.springframework.test.util.ReflectionTestUtils.setField(visit, "tungaybhyt", java.time.LocalDate.of(2026, 1, 1));
+        org.springframework.test.util.ReflectionTestUtils.setField(visit, "denngaybhyt", java.time.LocalDate.of(2026, 12, 31));
+        addDetail("CD0000000042-01", "Siêu âm ổ bụng", room("SA1", "Phòng siêu âm 1", "Tầng 2"),
+                ParaclinicalOrderDetailStatus.WAITING);
+        stubHeader();
+
+        var slip = service.preparePrint(DOCTOR_ID, order.getId());
+
+        assertThat(slip.patient().insuranceCardNumber()).isEqualTo("DN4017000000104");
+        assertThat(slip.patient().insuranceValidFrom()).isEqualTo(java.time.LocalDate.of(2026, 1, 1));
+        assertThat(slip.patient().insuranceValidTo()).isEqualTo(java.time.LocalDate.of(2026, 12, 31));
     }
 
     @Test

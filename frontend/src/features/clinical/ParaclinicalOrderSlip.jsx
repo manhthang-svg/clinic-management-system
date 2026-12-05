@@ -37,6 +37,13 @@ function orderTime(iso) {
     return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
+/** "31/12/2026" from an ISO date. */
+function shortDate(value) {
+    if (!value) return '……/……/………';
+    const [year, month, day] = String(value).slice(0, 10).split('-');
+    return `${day}/${month}/${year}`;
+}
+
 /** Year of birth and age, e.g. "1950 (76 tuổi 8 tháng)". */
 function birthYearAndAge(patient, orderedAt) {
     const age = ageOf(patient, orderedAt);
@@ -63,10 +70,16 @@ export function ParaclinicalOrderSlip({ slip }) {
     const facility = slip.facility ?? {};
     const visitType = VISIT_TYPE_LABELS[patient.visitType] || patient.visitType;
     const emergency = slip.mucdochidinh === 'Cấp cứu';
-    // Services in room order; the room cell spans the services of that room.
-    const rows = slip.sheets.flatMap((sheet) => sheet.services.map((service, index) => ({
-        service, sheet, firstOfRoom: index === 0,
-    })));
+    // Dịch vụ theo mã chỉ định tăng dần; ô "Nơi thực hiện" chỉ gộp các dòng liền nhau cùng phòng.
+    const rows = slip.sheets
+        .flatMap((sheet) => sheet.services.map((service) => ({ service, sheet })))
+        .sort((a, b) => a.service.machidinh.localeCompare(b.service.machidinh, 'vi', { numeric: true }))
+        .map((row, index, all) => {
+            if (index > 0 && all[index - 1].sheet === row.sheet) return { ...row, roomSpan: 0 };
+            let roomSpan = 1;
+            while (all[index + roomSpan]?.sheet === row.sheet) roomSpan += 1;
+            return { ...row, roomSpan };
+        });
 
     return (
         <div className="paraclinical-order-print">
@@ -90,7 +103,8 @@ export function ParaclinicalOrderSlip({ slip }) {
                     {/* Pulled into the page margin by its quiet zone so the clinic address has more room on one line. */}
                     <div className="-mr-3 shrink-0 text-right">
                         <div className="pr-3 text-[15px] font-bold">Số: {slip.sophieu}</div>
-                        <Barcode value={slip.sophieu} module={1.1} />
+                        {/* Số phiếu đã in ngay phía trên nên mã vạch không in lại dòng số. */}
+                        <Barcode value={slip.sophieu} module={1.1} showValue={false} />
                     </div>
                 </header>
 
@@ -120,6 +134,13 @@ export function ParaclinicalOrderSlip({ slip }) {
                             <Field label="Số thẻ BHYT:" className="flex-1">{patient.insuranceCardNumber}</Field>
                         )}
                     </div>
+                    {patient.visitType === 'BHYT' && (
+                        <div>
+                            <Field label="Hạn thẻ:">
+                                từ {shortDate(patient.insuranceValidFrom)} đến {shortDate(patient.insuranceValidTo)}
+                            </Field>
+                        </div>
+                    )}
                     <div><Field label="Địa chỉ:">{patient.address || '—'}</Field></div>
                     <div className="flex flex-wrap gap-x-6">
                         <Field label="Phòng:" className="flex-1">{slip.orderingRoom || '—'}</Field>
@@ -131,25 +152,23 @@ export function ParaclinicalOrderSlip({ slip }) {
                 <table className="mt-2 w-full border-collapse border border-black">
                     <thead>
                         <tr>
-                            <th scope="col" colSpan={5} className="border border-black px-2.5 py-1.5 text-left font-bold">Yêu cầu chỉ định</th>
+                            <th scope="col" colSpan={4} className="border border-black px-2.5 py-1.5 text-left font-bold">Yêu cầu chỉ định</th>
                         </tr>
                         <tr>
                             <th scope="col" className="w-12 border border-black px-2 py-1.5">STT</th>
-                            <th scope="col" className="w-[17%] border border-black px-2 py-1.5 text-left">Mã dòng chỉ định</th>
                             <th scope="col" className="border border-black px-2.5 py-1.5 text-left">Tên dịch vụ</th>
                             <th scope="col" className="w-16 border border-black px-2 py-1.5">Số lượng</th>
                             <th scope="col" className="w-[32%] border border-black px-2.5 py-1.5 text-left">Nơi thực hiện</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map(({ service, sheet, firstOfRoom }, index) => (
+                        {rows.map(({ service, sheet, roomSpan }, index) => (
                             <tr key={service.machidinh} className="h-8 align-middle">
                                 <td className="border border-black px-2 text-center">{index + 1}</td>
-                                <td className="border border-black px-2 font-mono text-[12px]">{service.machidinh}</td>
                                 <td className="border border-black px-2.5">{service.tenchidinh}</td>
                                 <td className="border border-black px-2 text-center tabular-nums">{Number(service.soluong ?? 1).toLocaleString('vi-VN')}</td>
-                                {firstOfRoom && (
-                                    <td rowSpan={sheet.services.length} className="border border-black px-2.5 font-semibold" data-testid="slip-room">
+                                {roomSpan > 0 && (
+                                    <td rowSpan={roomSpan} className="border border-black px-2.5 font-semibold" data-testid="slip-room">
                                         {roomLabel(sheet, patient.visitType === 'BHYT')}
                                     </td>
                                 )}

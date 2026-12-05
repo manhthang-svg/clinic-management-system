@@ -172,7 +172,7 @@ describe('ParaclinicalOrderList (BR-25, BR-41)', () => {
         expect(within(sheet).getByRole('img', { name: 'Mã vạch CD1' })).toBeInTheDocument();
         const rows = within(sheet).getAllByRole('row').slice(2);
         expect(rows[0]).toHaveTextContent('Siêu âm ổ bụng');
-        expect(within(sheet).getByRole('columnheader', { name: 'Mã dòng chỉ định' })).toBeInTheDocument();
+        expect(within(sheet).queryByRole('columnheader', { name: 'Mã dòng chỉ định' })).not.toBeInTheDocument();
         expect(within(sheet).getByText('Bác sĩ chỉ định')).toBeInTheDocument();
         expect(within(sheet).getByText('DK0000000001')).toBeInTheDocument();
         expect(rows[0]).toHaveTextContent('Phòng siêu âm 1 – Tầng 2, khu B');

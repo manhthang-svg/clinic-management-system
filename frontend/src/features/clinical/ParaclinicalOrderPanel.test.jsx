@@ -283,8 +283,11 @@ describe('paraclinicalOrder helpers', () => {
         expect(toServiceList({ content: [services[0]] })).toHaveLength(1);
     });
 
-    it('orders services Lab, Imaging, Functional and filters by group', () => {
-        expect(filterServices(services).map((s) => s.type)).toEqual(['LAB', 'IMAGING', 'FUNCTIONAL']);
+    it('orders services by code and filters by group', () => {
+        expect(filterServices(services).map((s) => s.code)).toEqual(['DTD', 'SA-OB', 'XN-CTM']);
+        expect(filterServices([
+            { id: 'a', code: 'XN-SH-010' }, { id: 'b', code: 'CDHA-CT-001' }, { id: 'c', code: 'XN-SH-002' },
+        ]).map((s) => s.code)).toEqual(['CDHA-CT-001', 'XN-SH-002', 'XN-SH-010']);
         expect(filterServices(services, { groupId: 'g2' }).map((s) => s.id)).toEqual(['s1']);
         expect(groupOptions(services)).toEqual([{ id: 'g1', name: 'Huyết học' }, { id: 'g2', name: 'Siêu âm' }]);
     });

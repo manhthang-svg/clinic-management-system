@@ -179,7 +179,9 @@ public class ParaclinicalOrderPrintServiceImpl implements ParaclinicalOrderPrint
                 visit.getSovaovien(),
                 visit.getDoituongbnLoai(),
                 insured ? visit.getMabhyt() : null,
-                birthDate);
+                birthDate,
+                insured ? visit.getTungaybhyt() : null,
+                insured ? visit.getDenngaybhyt() : null);
     }
 
     // UC-50 buoc 4: nhan gioi tinh (BR-85)
