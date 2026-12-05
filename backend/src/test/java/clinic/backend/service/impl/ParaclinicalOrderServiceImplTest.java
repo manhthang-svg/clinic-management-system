@@ -660,6 +660,19 @@ class ParaclinicalOrderServiceImplTest {
     }
 
     @Test
+    void cancelsAServiceTheTechnicianCheckedInButHasNotAcceptedYet() {
+        // BR-25: the patient may still refuse at the room; only the acceptance stops the cancellation.
+        MedicalService ultrasound = service("SA-OB", "Siêu âm ổ bụng", MedicalServiceType.IMAGING, 200000, 150000L);
+        Ordered ordered = orderFor(insuredVisit((short) 80), ultrasound);
+        forceField(ordered.detail(0), "status", ParaclinicalOrderDetailStatus.WAITING);
+        ordered.detail(0).checkIn(3, UUID.randomUUID(), NOW);
+
+        service.cancelService(DOCTOR_ID, ordered.detail(0).getId(), cancel("Từ chối tại phòng siêu âm"));
+
+        assertThat(ordered.detail(0).getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.CANCELLED);
+    }
+
+    @Test
     void cancellingAnInsuredServiceBringsTheVisitBackUnderTheExemptionThreshold() {
         // 300 000 + 100 000 within scope is above 351 000: both are covered at the card's 80%.
         MedicalService mri = service("MRI", "Chụp MRI", MedicalServiceType.IMAGING, 300000, 300000L);
