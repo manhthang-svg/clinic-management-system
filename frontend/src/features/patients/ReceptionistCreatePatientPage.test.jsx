@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
-import { FIELD_MSG, MSG } from './usePatientForm';
+import { MSG } from './usePatientForm';
 import ReceptionistCreatePatientPage from './ReceptionistCreatePatientPage';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -102,13 +102,13 @@ describe('ReceptionistCreatePatientPage (UC-37)', () => {
         await user.type(nameInput, 'Nguyễn Văn A 123');
         await user.tab();
 
-        expect(nameInput).toHaveAccessibleDescription(FIELD_MSG.INVALID_FORMAT);
-        expect(screen.getByText(FIELD_MSG.INVALID_FORMAT)).toBeInTheDocument();
+        expect(nameInput).toHaveAccessibleDescription('Họ và tên không đúng định dạng.');
+        expect(screen.getByText('Họ và tên không đúng định dạng.')).toBeInTheDocument();
 
         await user.clear(nameInput);
         await user.type(nameInput, 'Nguyễn Văn A');
         await user.tab();
-        expect(nameInput).not.toHaveAccessibleDescription(FIELD_MSG.INVALID_FORMAT);
+        expect(nameInput).not.toHaveAccessibleDescription('Họ và tên không đúng định dạng.');
     });
 
     it('shows each wrong field under the field and does not call the API', async () => {
@@ -120,8 +120,8 @@ describe('ReceptionistCreatePatientPage (UC-37)', () => {
         await user.type(screen.getByLabelText(/^CCCD\s*\*?$/), '123');
         await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
 
-        expect(screen.getByLabelText(/^Số điện thoại\s*\*?$/)).toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
-        expect(screen.getByLabelText(/^CCCD\s*\*?$/)).toHaveAccessibleDescription(FIELD_MSG.INVALID_FORMAT);
+        expect(screen.getByLabelText(/^Số điện thoại\s*\*?$/)).toHaveAccessibleDescription('Số điện thoại là bắt buộc.');
+        expect(screen.getByLabelText(/^CCCD\s*\*?$/)).toHaveAccessibleDescription('CCCD không đúng định dạng.');
         expect(patientApi.create).not.toHaveBeenCalled();
     });
 
@@ -136,11 +136,11 @@ describe('ReceptionistCreatePatientPage (UC-37)', () => {
         await fillAdult(user, { passport: '' });
         const save = screen.getByRole('button', { name: 'Lưu hồ sơ' });
         await user.click(save);
-        expect(screen.getByText(FIELD_MSG.IDENTIFICATION_REQUIRED)).toBeInTheDocument();
+        expect(screen.getByText('CCCD là bắt buộc.')).toBeInTheDocument();
         expect(patientApi.create).not.toHaveBeenCalled();
 
         await user.type(screen.getByLabelText(/^Số hộ chiếu\s*\*?$/), 'C7654323');
-        expect(screen.queryByText(FIELD_MSG.IDENTIFICATION_REQUIRED)).not.toBeInTheDocument();
+        expect(screen.queryByText('CCCD là bắt buộc.')).not.toBeInTheDocument();
         await user.click(save);
 
         expect(await screen.findByText('Hồ sơ p-9')).toBeInTheDocument();
@@ -245,17 +245,17 @@ describe('ReceptionistCreatePatientPage (UC-37)', () => {
         await user.clear(province);
         await user.clear(ward);
         await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
-        expect(province).toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
-        expect(ward).toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
+        expect(province).toHaveAccessibleDescription('Tỉnh/thành phố là bắt buộc.');
+        expect(ward).toHaveAccessibleDescription('Xã/phường là bắt buộc.');
 
         await user.selectOptions(screen.getByLabelText(/^Nghề nghiệp/), 'Ngoại kiều');
         expect(country).toBeEnabled();
         expect(country).toHaveDisplayValue('Chưa chọn');
         expect(screen.queryByRole('option', { name: 'Việt Nam' })).not.toBeInTheDocument();
-        expect(province).not.toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
-        expect(ward).not.toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
+        expect(province).not.toHaveAccessibleDescription('Tỉnh/thành phố là bắt buộc.');
+        expect(ward).not.toHaveAccessibleDescription('Xã/phường là bắt buộc.');
         await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
-        expect(await screen.findByText('Trường này là bắt buộc.')).toBeInTheDocument();
+        expect(await screen.findByText('Quốc tịch là bắt buộc.')).toBeInTheDocument();
         expect(patientApi.create).not.toHaveBeenCalled();
 
         await user.selectOptions(country, 'Nhật');
@@ -317,7 +317,7 @@ describe('ReceptionistCreatePatientPage (UC-37)', () => {
         await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }));
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Bệnh nhân có số CCCD này đã tồn tại (BN7 – Trần Thị B).');
+        expect(alert).toHaveTextContent('Đã có bệnh nhân với số định danh này (BN7 – Trần Thị B).');
         await user.click(within(alert).getByRole('button', { name: 'Mở hồ sơ' }));
         expect(screen.getByText('Hồ sơ p-7')).toBeInTheDocument();
     });

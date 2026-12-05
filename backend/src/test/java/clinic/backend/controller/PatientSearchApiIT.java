@@ -54,7 +54,7 @@ class PatientSearchApiIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void searchesByFullCitizenIdAndByPartOfPatientCodeAndPhone() throws Exception {
+    void searchesByFullCitizenIdPatientCodeAndPhoneOnly() throws Exception {
         StaffAccount receptionist = account(Role.RECEPTIONIST);
         String citizenId = digits(12);
         String phone = "09" + digits(8);
@@ -66,9 +66,15 @@ class PatientSearchApiIT extends PostgresIntegrationTest {
         mockMvc.perform(search(receptionist, "PATIENT_CODE", code.toLowerCase()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].mabenhnhan", contains(code)));
-        mockMvc.perform(search(receptionist, "PHONE", phone.substring(2)))
+        mockMvc.perform(search(receptionist, "PATIENT_CODE", code.substring(0, code.length() - 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[*].mabenhnhan", not(hasItem(code))));
+        mockMvc.perform(search(receptionist, "PHONE", phone))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].mabenhnhan", contains(code)));
+        mockMvc.perform(search(receptionist, "PHONE", phone.substring(2)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.keyword").value("INVALID_FORMAT"));
     }
 
     @Test

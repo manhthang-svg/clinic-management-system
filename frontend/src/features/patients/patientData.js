@@ -15,7 +15,7 @@ export const PAYMENT_STATUS_LABELS = {
 
 // thong bao theo bang System Messages
 export const MSG = {
-    NOT_FOUND: 'Không tìm thấy hồ sơ bệnh nhân được yêu cầu.',
+    NOT_FOUND: 'Không tìm thấy hồ sơ bệnh nhân.', // MSG39
     NO_HISTORY: 'Chưa có lịch sử khám.',
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.',

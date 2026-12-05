@@ -70,10 +70,10 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         await user.type(screen.getByLabelText('Từ khóa'), '012345678901');
         await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
 
-        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 0, size: 20, type: 'CITIZEN_ID', keyword: '012345678901' });
+        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 0, size: 50, type: 'CITIZEN_ID', keyword: '012345678901' });
     });
 
-    it('clears the previous results when the new keyword is invalid', async () => {
+    it('keeps the current list when the new keyword is invalid (EF-01)', async () => {
         const user = userEvent.setup();
         const patientApi = { list: vi.fn().mockResolvedValue(page([patient()])) };
         renderPage(patientApi);
@@ -83,13 +83,12 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         await user.type(screen.getByLabelText('Từ khóa'), '09');
         await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
 
-        expect(screen.getByRole('alert')).toHaveTextContent(SEARCH_MSG.INVALID_FORMAT);
-        expect(screen.queryByText('Nguyễn Văn An')).not.toBeInTheDocument();
-        expect(screen.getByText('Sửa từ khóa ở trên để tìm kiếm.')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent('Từ khóa không đúng định dạng.');
+        expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument();
         expect(patientApi.list).toHaveBeenCalledTimes(1);
     });
 
-    it('finds patients by part of the patient code', async () => {
+    it('finds a patient by the whole patient code', async () => {
         const user = userEvent.setup();
         const patientApi = {
             list: vi.fn().mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([patient({ mabenhnhan: 'BN00000003' })])),
@@ -98,11 +97,11 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         await screen.findByText(SEARCH_MSG.NO_RESULT);
 
         await user.selectOptions(screen.getByLabelText('Tìm theo'), 'PATIENT_CODE');
-        await user.type(screen.getByLabelText('Từ khóa'), 'BN0000');
+        await user.type(screen.getByLabelText('Từ khóa'), 'bn00000003');
         await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
 
         expect(await screen.findByText('BN00000003')).toBeInTheDocument();
-        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 0, size: 20, type: 'PATIENT_CODE', keyword: 'BN0000' });
+        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 0, size: 50, type: 'PATIENT_CODE', keyword: 'bn00000003' });
     });
 
     it('shows the last visit and the active visit of each result', async () => {
@@ -125,14 +124,10 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         expect(within(row).getByText(new Date('2026-11-01T02:00:00Z').toLocaleDateString('vi-VN'))).toBeInTheDocument();
     });
 
-    it('pages through search results and keeps the search on every page', async () => {
+    it('shows the first 50 results and MSG100 when more patients match (AF-04)', async () => {
         const user = userEvent.setup();
-        const patientApi = {
-            list: vi.fn()
-                .mockResolvedValueOnce(page([]))
-                .mockResolvedValueOnce(page([patient()], 45))
-                .mockResolvedValueOnce(page([patient({ id: 'p-2', hoten: 'Nguyễn Thị Bình' })], 45)),
-        };
+        const fifty = Array.from({ length: 50 }, (_, i) => patient({ id: `p-${i}`, mabenhnhan: `BN${1000000 + i}` }));
+        const patientApi = { list: vi.fn().mockResolvedValueOnce(page([])).mockResolvedValueOnce(page(fifty, 55)) };
         renderPage(patientApi);
         await screen.findByText(SEARCH_MSG.NO_RESULT);
 
@@ -140,15 +135,10 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         await user.type(screen.getByLabelText('Từ khóa'), 'Nguyễn');
         await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
 
-        expect(await screen.findByText('Trang 1/3')).toBeInTheDocument();
-        expect(screen.getByText('Có 45 bệnh nhân')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Trang trước' })).toBeDisabled();
-
-        await user.click(screen.getByRole('button', { name: 'Trang sau' }));
-
-        expect(await screen.findByText('Nguyễn Thị Bình')).toBeInTheDocument();
-        expect(screen.getByText('Trang 2/3')).toBeInTheDocument();
-        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 1, size: 20, type: 'NAME', keyword: 'Nguyễn' });
+        expect(await screen.findByText(SEARCH_MSG.TOO_MANY)).toBeInTheDocument();
+        expect(screen.getByText('Có 50 bệnh nhân')).toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: 'Phân trang' })).not.toBeInTheDocument();
+        expect(patientApi.list).toHaveBeenLastCalledWith({ page: 0, size: 50, type: 'NAME', keyword: 'Nguyễn' });
     });
 
     it('offers to create a profile pre-filled with the keyword when nothing matches', async () => {

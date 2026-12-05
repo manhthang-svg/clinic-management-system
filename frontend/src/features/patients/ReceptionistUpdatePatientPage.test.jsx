@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
-import { FIELD_MSG, MSG } from './usePatientForm';
+import { MSG } from './usePatientForm';
 import ReceptionistUpdatePatientPage from './ReceptionistUpdatePatientPage';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -114,7 +114,7 @@ describe('ReceptionistUpdatePatientPage (UC-38)', () => {
         await user.clear(await screen.findByLabelText(/^Số điện thoại\s*\*?$/));
         await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
-        expect(screen.getByLabelText(/^Số điện thoại\s*\*?$/)).toHaveAccessibleDescription(FIELD_MSG.REQUIRED);
+        expect(screen.getByLabelText(/^Số điện thoại\s*\*?$/)).toHaveAccessibleDescription('Số điện thoại là bắt buộc.');
         expect(patientApi.update).not.toHaveBeenCalled();
     });
 
@@ -138,7 +138,7 @@ describe('ReceptionistUpdatePatientPage (UC-38)', () => {
         await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Bệnh nhân có số CCCD này đã tồn tại (BN7 – Trần Thị B).');
+        expect(alert).toHaveTextContent('Đã có bệnh nhân với số định danh này (BN7 – Trần Thị B).');
         await user.click(within(alert).getByRole('button', { name: 'Mở hồ sơ' }));
         expect(screen.getByText('Hồ sơ p-7')).toBeInTheDocument();
     });
