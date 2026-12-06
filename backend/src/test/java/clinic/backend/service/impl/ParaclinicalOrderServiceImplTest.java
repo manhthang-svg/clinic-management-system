@@ -87,6 +87,7 @@ class ParaclinicalOrderServiceImplTest {
     @Mock private ParaclinicalOrderDetailRepository paraclinicalOrderDetailRepository;
     @Mock private ParaclinicalRoomDuty roomDuty;
     @Mock private DoctorShiftCheck doctorShiftCheck;
+    @Mock private clinic.backend.repository.ConclusionRepository conclusionRepository;
 
     private ParaclinicalOrderServiceImpl service;
 
@@ -102,9 +103,28 @@ class ParaclinicalOrderServiceImplTest {
                         paymentRepository, paraclinicalOrderRepository, auditLogService, clock),
                 new ParaclinicalProgressServiceImpl(
                         medicalRecordRepository, paraclinicalOrderRepository, visitRepository, auditLogService, clock),
-                roomDuty, doctorShiftCheck, new UuidV7Generator(clock, new SecureRandom()), clock);
+                roomDuty, doctorShiftCheck, new UuidV7Generator(clock, new SecureRandom()), conclusionRepository, clock);
         lenient().when(roomDuty.staffedRooms(any())).thenReturn(Set.of());
         lenient().when(doctorShiftCheck.isOnDuty(any(), any())).thenReturn(true);
+    }
+
+    @Test
+    void refusesANewOrderOnceTheConclusionIsSaved() {
+        Visit visit = visit(VisitStatus.WAITING_CONCLUSION, DOCTOR_ID);
+        MedicalService ultrasound = service("SA-OB", "Siêu âm ổ bụng", MedicalServiceType.IMAGING, 200000);
+        MedicalRecord record = new MedicalRecord(
+                UUID.randomUUID(), NOW, VISIT_ID, "BA-1", "NGOAITRU", MedicalRecordStatus.OPEN, NOW, DOCTOR_ID);
+        when(visitRepository.findById(VISIT_ID)).thenReturn(Optional.of(visit));
+        when(medicalServiceRepository.findAllById(List.of(ultrasound.getId()))).thenReturn(List.of(ultrasound));
+        when(medicalRecordRepository.findByVisitId(VISIT_ID)).thenReturn(Optional.of(record));
+        when(conclusionRepository.findByMedicalRecordId(record.getId()))
+                .thenReturn(Optional.of(org.mockito.Mockito.mock(clinic.backend.entity.Conclusion.class)));
+        staffGroups(List.of(ultrasound));
+
+        assertThatThrownBy(() -> service.createOrder(DOCTOR_ID, request(ultrasound.getId())))
+                .isInstanceOfSatisfying(AppException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PARACLINICAL_ORDER_AFTER_CONCLUSION));
+        verify(paymentRepository, never()).saveAndFlush(any());
     }
 
     @Test

@@ -92,6 +92,7 @@ class ClinicalExaminationServiceImplTest {
     @Mock private Icd10Repository icd10Repository;
     @Mock private AuditLogService auditLogService;
     @Mock private InsuranceCoverageService insuranceCoverageService;
+    @Mock private clinic.backend.repository.ConclusionRepository conclusionRepository;
 
     private ClinicalExaminationServiceImpl service;
 
@@ -106,7 +107,7 @@ class ClinicalExaminationServiceImplTest {
                 new Icd10SearchCache(icd10Repository, clock, Duration.ofHours(1), false), auditLogService, mapper,
                 new UuidV7Generator(clock, new SecureRandom()),
                 new DutyShiftConfigServiceImpl(new ObjectMapper().findAndRegisterModules()),
-                insuranceCoverageService, clock);
+                insuranceCoverageService, conclusionRepository, clock);
     }
 
     @Test

@@ -27,6 +27,7 @@ import clinic.backend.enums.RoomType;
 import clinic.backend.enums.VisitDoituongbnLoai;
 import clinic.backend.enums.VisitStatus;
 import clinic.backend.exceptions.AppException;
+import clinic.backend.repository.ConclusionRepository;
 import clinic.backend.repository.MedicalRecordRepository;
 import clinic.backend.repository.MedicalServiceRepository;
 import clinic.backend.repository.ParaclinicalOrderDetailRepository;
@@ -84,6 +85,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     private final ParaclinicalRoomDuty paraclinicalRoomDuty;
     private final DoctorShiftCheck doctorShiftCheck;
     private final UuidV7Generator uuidV7Generator;
+    private final ConclusionRepository conclusionRepository;
     private final Clock clock;
 
     // UC-49 buoc 2: dich vu CLS dang hoat dong kem gia va phong (BR-08, BR-10)
@@ -225,6 +227,10 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                         OUTPATIENT_RECORD, MedicalRecordStatus.OPEN, now, doctorAccountId)));
         if (medicalRecord.getStatus() != MedicalRecordStatus.OPEN) {
             throw new AppException(ErrorCode.MEDICAL_RECORD_CLOSED);
+        }
+        // Da luu ket luan thi khong chi dinh them CLS (quyet dinh 06/12/2026).
+        if (conclusionRepository.findByMedicalRecordId(medicalRecord.getId()).isPresent()) {
+            throw new AppException(ErrorCode.PARACLINICAL_ORDER_AFTER_CONCLUSION);
         }
 
         // 4. Bước 4, 8: một phiếu thu phí CLS với giá tại thời điểm chỉ định (BR-09). Lượt BHYT có thẻ hợp lệ:

@@ -94,6 +94,7 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
     private final UuidV7Generator ids;
     private final DutyShiftConfigService dutyShiftConfigService;
     private final InsuranceCoverageService insuranceCoverageService;
+    private final clinic.backend.repository.ConclusionRepository conclusionRepository;
     private final Clock clock;
 
     // UC-47 buoc 1-3: mo man kham, lan dau tao ho so benh an (BR-19, BR-32)
@@ -452,7 +453,10 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
                         .map(item -> new ClinicalExaminationResponse.VisitHistoryItem(
                                 item.getVisitId(), item.getVisitedAt(), item.getReasonForVisit(), item.getDiagnosis()))
                         .toList(),
-                List.of(ClinicalExaminationNextStep.PARACLINICAL, ClinicalExaminationNextStep.CONCLUSION),
+                // Da luu ket luan thi khong chi dinh them CLS nua (quyet dinh 06/12/2026).
+                conclusionRepository.findByMedicalRecordId(record.getId()).isPresent()
+                        ? List.of(ClinicalExaminationNextStep.CONCLUSION)
+                        : List.of(ClinicalExaminationNextStep.PARACLINICAL, ClinicalExaminationNextStep.CONCLUSION),
                 examination.getUpdatedAt());
     }
 

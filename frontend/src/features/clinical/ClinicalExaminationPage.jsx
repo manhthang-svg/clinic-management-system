@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Activity, ArrowRightLeft, CalendarDays, ClipboardList, ClipboardPlus, FileCheck2, FolderHeart, HeartPulse, LoaderCircle, Pill, Save, Stethoscope, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import ParaclinicalOrderPanel from './ParaclinicalOrderPanel';
@@ -122,6 +122,9 @@ export default function ClinicalExaminationPage() {
       visitTypeLabel,
     } = useClinicalExamination();
 
+    // Luot kham vua luu ket luan o tab Ket luan (du lieu kham chua tai lai nen chua biet).
+    const [concludedVisitId, setConcludedVisitId] = useState(null);
+
     if (loading) {
         return <div role="status" className="flex min-h-64 items-center justify-center gap-3 text-sm text-slate-600"><LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />Đang mở hồ sơ khám lâm sàng…</div>;
     }
@@ -156,8 +159,11 @@ export default function ClinicalExaminationPage() {
     // UC-56: nothing waits for paraclinical services (BR-30, BR-41).
     const concludable = visit.status === 'IN_EXAMINATION' || waitingConclusion;
     const transferable = clinicalData?.version === 0 && !loadError && !readOnly;
-    // UC-49 AF-04: more services can be ordered while the visit waits for the conclusion (BF-04).
-    const orderable = visit.status === 'IN_EXAMINATION' || waitingConclusion;
+    // Da luu ket luan thi khong chi dinh them CLS (quyet dinh 06/12/2026): backend bo PARACLINICAL khoi availableNextSteps.
+    const conclusionSaved = concludedVisitId === visit.id
+        || (Array.isArray(clinicalData?.availableNextSteps) && !clinicalData.availableNextSteps.includes('PARACLINICAL'));
+    // UC-49 AF-04: more services can be ordered while the visit waits for the conclusion (BF-04), until it is saved.
+    const orderable = (visit.status === 'IN_EXAMINATION' || waitingConclusion) && !conclusionSaved;
     // The transfer tab is open only while the visit can still be transferred (e.g. after a reload of its link).
     // When no new order can be made, the order tab shows the ordered list.
     let shownSection = activeSection;
@@ -207,7 +213,7 @@ export default function ClinicalExaminationPage() {
     };
     const tabs = [
         [Stethoscope, 'Khám lâm sàng', 'clinical', () => setActiveSection('clinical')],
-        [ClipboardPlus, 'Chỉ định cận lâm sàng', 'paraclinical', openParaclinical],
+        [ClipboardPlus, 'Chỉ định cận lâm sàng', 'paraclinical', conclusionSaved ? null : openParaclinical],
         // The orders already made for the visit, with cancelling a refused service (BR-25, BR-41).
         [ClipboardList, 'Danh sách đã chỉ định', 'orders', () => setActiveSection('orders')],
         // UC-56 Conclude Examination, UC-59 Prescribe Medication, UC-61 Create Follow-up Appointment.
@@ -225,7 +231,6 @@ export default function ClinicalExaminationPage() {
             </header>
 
             {waitingParaclinical && <p role="status" className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm text-violet-800">Bệnh nhân đang chờ thực hiện cận lâm sàng. Hồ sơ khám lâm sàng chỉ để xem.</p>}
-            {waitingConclusion && <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm text-teal-800">Bệnh nhân đã có đủ kết quả cận lâm sàng. Hồ sơ khám lâm sàng chỉ để xem; thực hiện kết luận ở tab Kết luận.</p>}
 
             {pageError && <div role="alert" tabIndex={-1} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">{pageError}</div>}
 
@@ -282,7 +287,7 @@ export default function ClinicalExaminationPage() {
             ) : shownSection === 'follow-up' ? (
                 <FollowUpPanel visitId={visit.id} />
             ) : shownSection === 'conclusion' ? (
-                <ConclusionPanel visitId={visit.id} onClosed={setClosure} onOpenPrescription={() => setActiveSection('prescription')} />
+                <ConclusionPanel visitId={visit.id} onSaved={() => setConcludedVisitId(visit.id)} onClosed={setClosure} onOpenPrescription={() => setActiveSection('prescription')} />
             ) : shownSection === 'transfer' ? (
                 <TransferRoomPanel visit={visit} currentRoomName={queueInfo?.roomName} onCancel={() => setActiveSection('clinical')} onDone={goToWaitingList} onVisitChanged={() => setReloadKey((key) => key + 1)} />
             ) : shownSection === 'orders' ? (
