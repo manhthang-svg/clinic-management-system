@@ -6,13 +6,8 @@ import { SUBMIT_MSG } from './usePrescriptionForm';
 export function SubmissionResult({ data, onResend, onEdit, canResend, dirty }) {
     const submission = data?.lastSubmission;
     if (!submission) return null;
-    if (submission.result === 'ACCEPTED') {
-        return (
-            <section role="status" aria-label="Kết quả gửi đơn thuốc" className="space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                <p className="font-semibold">{SUBMIT_MSG.ACCEPTED(data.prescriptionCode)}</p>
-            </section>
-        );
-    }
+    // Gui thanh cong chi bao bang toast luc gui, khong hien khung thong bao
+    if (submission.result === 'ACCEPTED') return null;
     if (submission.result === 'REJECTED') {
         return (
             <section role="alert" aria-label="Kết quả gửi đơn thuốc" className="space-y-1 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

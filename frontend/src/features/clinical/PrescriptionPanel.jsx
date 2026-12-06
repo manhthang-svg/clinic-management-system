@@ -53,19 +53,13 @@ function ChildData({ child }) {
     );
 }
 
-/** The lines with the one at {@code from} moved to {@code to}; the saved order is the printed order. */
-function moved(lines, from, to) {
-    if (to < 0 || to >= lines.length) return lines;
-    const next = [...lines];
-    const [line] = next.splice(from, 1);
-    next.splice(to, 0, line);
-    return next;
-}
-
 /**
  * UC-59 Prescribe Medication: one ordinary prescription per visit; the record stays open after saving. UC-90: a saved
  * prescription is sent to the national prescription system (no digital signature, BR-47); UC-91 shows the answer.
  */
+// Cot bat buoc cua bang thuoc: hien dau * do canh tieu de
+const REQUIRED_COLUMNS = ['Liều mỗi lần', 'Lần/ngày', 'Số ngày', 'SL', 'Cách dùng'];
+
 export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
     const {
       change,
@@ -190,7 +184,6 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                 onResend={() => setSending(true)}
                 onEdit={editPrescription}
             />
-            {accepted && <p role="status" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><Lock aria-hidden="true" className="h-4 w-4" />{MSG.SENT}</p>}
 
             <section ref={prescriptionRef} aria-labelledby={`${titleId}`} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -284,7 +277,6 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                     ? <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Chưa có thuốc nào trong đơn.</p>
                     : (
                         <div className="space-y-1.5">
-                        <p className="text-xs text-slate-600">Liều mỗi lần, số lần/ngày, số ngày, số lượng và cách dùng là bắt buộc; ghi chú không bắt buộc.</p>
                         <div className="overflow-x-auto border border-slate-200">
                             <table className="w-full min-w-[80rem] table-fixed border-collapse text-left text-sm text-slate-800">
                                 <caption className="sr-only">Các thuốc trong đơn</caption>
@@ -300,12 +292,15 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                                     <col className="w-20" />
                                     <col className="w-44" />
                                     <col className="w-28" />
-                                    <col className="w-24" />
+                                    <col className="w-12" />
                                 </colgroup>
                                 <thead className="bg-slate-100 text-xs font-semibold text-slate-700">
                                     <tr>
                                         {['STT', 'Tên thuốc', 'Hoạt chất', 'ĐVT', 'Đường dùng', 'Liều mỗi lần', 'Lần/ngày', 'Số ngày', 'SL', 'Cách dùng', 'Ghi chú'].map((title) => (
-                                            <th key={title} scope="col" className="border border-slate-200 px-2 py-2 text-center">{title}</th>
+                                            <th key={title} scope="col" className="border border-slate-200 px-2 py-2 text-center">
+                                                {title}
+                                                {REQUIRED_COLUMNS.includes(title) && <span className="ml-0.5 text-rose-500">*</span>}
+                                            </th>
                                         ))}
                                         <th scope="col" className="border border-slate-200 px-2 py-2"><span className="sr-only">Thao tác</span></th>
                                     </tr>
@@ -315,12 +310,10 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                                         key={line.medicineId}
                                         line={line}
                                         index={index}
-                                        count={form.lines.length}
                                         errors={errors}
                                         disabled={locked}
                                         longTermAllowed={longTermAllowed}
                                         onChange={setLine(index)}
-                                        onMove={(delta) => change({ ...form, lines: moved(form.lines, index, index + delta) })}
                                         onRemove={() => change({ ...form, lines: form.lines.filter((_, i) => i !== index) })}
                                     />
                                 ))}

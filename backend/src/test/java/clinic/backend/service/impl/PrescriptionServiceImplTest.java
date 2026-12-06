@@ -240,13 +240,13 @@ class PrescriptionServiceImplTest {
     }
 
     @Test
-    void refusesADoseThatIsNotAWholeNumberOfTheUnit() {
+    void refusesADoseThatIsNotAPositiveNumberWithoutUnit() {
         stubConclusion();
         stubMedicines(amoxicillin);
         when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
 
-        // SL tu tinh tu lieu nen lieu phai la so nguyen theo don vi tinh
-        for (String dose : List.of("½ viên", "0,5 viên", "500 mg", "0", "viên")) {
+        // Lieu chi la so lon hon 0, toi da 2 chu so thap phan, khong kem don vi
+        for (String dose : List.of("½ viên", "0,5 viên", "1 viên", "500 mg", "0", "0,125", "1/0", "viên")) {
             var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), BigDecimal.ONE, dose, (short) 3,
                     (short) 7, "Uống sau ăn", null);
             assertThatThrownBy(() -> service.save(principal(), VISIT_ID, request(line)))
@@ -254,7 +254,7 @@ class PrescriptionServiceImplTest {
                     .isInstanceOfSatisfying(AppException.class, error -> {
                         assertThat(error.getErrorCode()).isEqualTo(ErrorCode.PRESCRIPTION_INVALID);
                         assertThat(error.getDetails()).containsEntry("field", "dosePerTime")
-                                .containsEntry("reason", "NOT_WHOLE");
+                                .containsEntry("reason", "INVALID");
                     });
         }
     }
@@ -264,7 +264,7 @@ class PrescriptionServiceImplTest {
         stubConclusion();
         stubMedicines(amoxicillin);
         when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
-        var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, "1 viên", (short) 3, (short) 7,
+        var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, "1", (short) 3, (short) 7,
                 " U ", null);
 
         // BR-107: cach dung 2-255 ky tu
@@ -279,7 +279,7 @@ class PrescriptionServiceImplTest {
         stubMedicines(amoxicillin);
         when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
         // 50 vien x 24 lan x 10 ngay = 12 000 > 9 999
-        var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, "50 viên", (short) 24, (short) 10,
+        var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, "50", (short) 24, (short) 10,
                 "Uống sau ăn", null);
 
         assertThatThrownBy(() -> service.save(principal(), VISIT_ID, request(line)))
@@ -288,18 +288,40 @@ class PrescriptionServiceImplTest {
     }
 
     @Test
-    void worksOutTheQuantityFromTheDoseAndIgnoresTheQuantitySent() {
+    void keepsTheQuantityTheDoctorChangedAndWorksItOutWhenNoneIsSent() {
         stubConclusion();
         stubMedicines(amoxicillin);
         when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
         when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(call -> call.getArgument(0));
 
-        // 2 vien x 3 lan x 7 ngay = 42, khong lay so 5 client gui
-        var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), BigDecimal.valueOf(5), "2", (short) 3,
+        // Bac si sua SL tu 42 thanh 40: giu 40
+        var edited = new SavePrescriptionRequest.Line(amoxicillin.getId(), BigDecimal.valueOf(40), "2", (short) 3,
                 (short) 7, "Uống sau ăn", null);
-        var saved = service.save(principal(), VISIT_ID, request(line));
+        assertThat(service.save(principal(), VISIT_ID, request(edited)).lines().getFirst().quantity())
+                .isEqualByComparingTo("40");
 
-        assertThat(saved.lines().getFirst().quantity()).isEqualByComparingTo("42");
+        // Khong gui SL: 2 vien x 3 lan x 7 ngay = 42
+        var missing = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, "2", (short) 3,
+                (short) 7, "Uống sau ăn", null);
+        assertThat(service.save(principal(), VISIT_ID, request(missing)).lines().getFirst().quantity())
+                .isEqualByComparingTo("42");
+    }
+
+    @Test
+    void roundsUpTheQuantityOfAFractionalDose() {
+        stubConclusion();
+        stubMedicines(amoxicillin);
+        when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
+        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(call -> call.getArgument(0));
+
+        // 0,5 vien x 1 lan x 3 ngay = 1,5 -> 2 vien; 1/2 x 2 x 7 = 7; 1.25 x 3 x 1 = 3,75 -> 4
+        for (var dose : List.of(List.of("0,5", "1", "3", "2"), List.of("1/2", "2", "7", "7"), List.of("1.25", "3", "1", "4"))) {
+            var line = new SavePrescriptionRequest.Line(amoxicillin.getId(), null, dose.get(0),
+                    Short.parseShort(dose.get(1)), Short.parseShort(dose.get(2)), "Uống sau ăn", null);
+            var saved = service.save(principal(), VISIT_ID, request(line));
+            assertThat(saved.lines().getFirst().quantity()).as(dose.get(0)).isEqualByComparingTo(dose.get(3));
+            assertThat(saved.lines().getFirst().dosePerTime()).isEqualTo(dose.get(0));
+        }
     }
 
     @Test
@@ -312,6 +334,61 @@ class PrescriptionServiceImplTest {
         var saved = service.save(principal(), VISIT_ID, request(line(amoxicillin, 7, "21.00")));
 
         assertThat(saved.lines().getFirst().quantity()).isEqualByComparingTo("21");
+    }
+
+    @Test
+    void worksOutTheQuantityOfAnAmpouleFromTheDose() {
+        MedicineCatalog ampoule = medicine("SAL", "Salbutamol 2,5 mg/2,5 ml", "Salbutamol", "Khí dung", "Ống");
+        stubConclusion();
+        stubMedicines(ampoule);
+        when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
+        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(call -> call.getArgument(0));
+
+        // Ống dem duoc: 1 ong x 3 lan x 5 ngay = 15
+        var line = new SavePrescriptionRequest.Line(ampoule.getId(), null, "1", (short) 3,
+                (short) 5, "Khí dung qua mặt nạ", null);
+        var saved = service.save(principal(), VISIT_ID, request(line));
+
+        assertThat(saved.lines().getFirst().quantity()).isEqualByComparingTo("15");
+    }
+
+    @Test
+    void keepsTheDoctorsQuantityAndAFreeTextDoseForAPackagedMedicine() {
+        MedicineCatalog spray = medicine("BEN", "Benasal", "Budesonid", "Xịt mũi", "Lọ");
+        stubConclusion();
+        stubMedicines(spray);
+        when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
+        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(call -> call.getArgument(0));
+
+        // Lọ: lieu la chu tu do, SL bac si nhap (khong phai 2 x 2 x 10 = 40)
+        var line = new SavePrescriptionRequest.Line(spray.getId(), BigDecimal.ONE, "2 nhát mỗi bên mũi", (short) 2,
+                (short) 10, "Xịt sau khi vệ sinh mũi", null);
+        var saved = service.save(principal(), VISIT_ID, request(line));
+
+        assertThat(saved.lines().getFirst().quantity()).isEqualByComparingTo("1");
+        assertThat(saved.lines().getFirst().dosePerTime()).isEqualTo("2 nhát mỗi bên mũi");
+    }
+
+    @Test
+    void refusesAMissingOrInvalidQuantityForAPackagedMedicine() {
+        MedicineCatalog cream = medicine("BES", "Besovat cream 0,1%", "Betamethason", "Bôi ngoài da", "Tuýp");
+        stubConclusion();
+        stubMedicines(cream);
+        when(prescriptionRepository.findByMedicalRecordId(context.record().getId())).thenReturn(Optional.empty());
+
+        java.util.Map<String, String> cases = new java.util.LinkedHashMap<>();
+        cases.put(null, "REQUIRED");
+        cases.put("0", "RANGE");
+        cases.put("1.5", "RANGE");
+        cases.put("10000", "RANGE");
+        cases.forEach((quantity, reason) -> {
+            var line = new SavePrescriptionRequest.Line(cream.getId(), quantity == null ? null : new BigDecimal(quantity),
+                    "Bôi lớp mỏng", (short) 2, (short) 7, "Bôi vùng da tổn thương", null);
+            assertThatThrownBy(() -> service.save(principal(), VISIT_ID, request(line)))
+                    .as(String.valueOf(quantity))
+                    .isInstanceOfSatisfying(AppException.class, error -> assertThat(error.getDetails())
+                            .containsEntry("field", "quantity").containsEntry("reason", reason));
+        });
     }
 
     @Test
@@ -493,7 +570,7 @@ class PrescriptionServiceImplTest {
         prescription.record(DOCTOR_ID, "Viêm họng cấp", (short) 2, "Tái khám nếu sốt", "Uống nhiều nước", EARLIER);
         // Quantity 21.00: NUMERIC(10,2) as read back from the database, while a request carries 21.
         prescription.replaceDetails(List.of(new PrescriptionDetail(
-                UUID.randomUUID(), NOW, prescription, "DT-DK0001-01", amoxicillin, new BigDecimal("21.00"), "1 viên",
+                UUID.randomUUID(), NOW, prescription, "DT-DK0001-01", amoxicillin, new BigDecimal("21.00"), "1",
                 (short) 3, (short) 7, "Uống sau ăn", null, LocalDate.ofInstant(NOW, ZONE))));
         // Version 2, as loaded from the database.
         org.springframework.test.util.ReflectionTestUtils.setField(prescription, "version", 2L);
@@ -514,12 +591,17 @@ class PrescriptionServiceImplTest {
 
     private static SavePrescriptionRequest.Line line(MedicineCatalog medicine, int days, String quantity) {
         return new SavePrescriptionRequest.Line(
-                medicine.getId(), new BigDecimal(quantity), "1 viên", (short) 3, (short) days, "Uống sau ăn", null);
+                medicine.getId(), new BigDecimal(quantity), "1", (short) 3, (short) days, "Uống sau ăn", null);
     }
 
     private static MedicineCatalog medicine(String code, String name, String ingredient, MedicineControlGroup group) {
         return new MedicineCatalog(UUID.randomUUID(), NOW, new MedicineCatalog.CatalogEntry(
                 code, "VD-" + code, null, name, ingredient, "500mg", "Uống", "Viên", group));
+    }
+
+    private static MedicineCatalog medicine(String code, String name, String ingredient, String route, String unit) {
+        return new MedicineCatalog(UUID.randomUUID(), NOW, new MedicineCatalog.CatalogEntry(
+                code, "VD-" + code, null, name, ingredient, "500mg", route, unit, MedicineControlGroup.THUONG));
     }
 
     private static StaffPrincipal principal() {

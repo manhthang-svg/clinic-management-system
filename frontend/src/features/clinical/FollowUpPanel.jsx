@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarDays, Info, LoaderCircle, Mail, Save } from 'lucide-react';
+import { CalendarDays, LoaderCircle, Mail, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import defaultVisitApi from '../visits/visitApi';
 import { BUTTON } from './clinicalData';
@@ -119,13 +119,6 @@ export function FollowUpPanel({ visitId, api = defaultVisitApi }) {
         >
             {!data?.conclusionSaved && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.CONCLUSION_REQUIRED}</p>}
             {!scheduled && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.NOT_SCHEDULED}</p>}
-            {/* AF-03 (BR-59-08): a change after the prescription was sent does not reach the prescription. */}
-            {data?.prescriptionAccepted && (
-                <p role="status" className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-                    <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                    {FOLLOW_UP_MSG.PRESCRIPTION_SENT(shortDate(data.prescriptionFollowUpDate))}
-                </p>
-            )}
 
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">

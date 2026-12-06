@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { LoaderCircle, Send } from 'lucide-react';
-import { SUBMIT_MSG, submissionError } from './usePrescriptionForm';
+import { SUBMIT_MSG, doseLabel, quantityText, submissionError } from './usePrescriptionForm';
 
 function formatDate(value) {
     if (!value) return '';
@@ -71,7 +71,14 @@ export function PrescriptionSubmitDialog({ prescription, api, onClose, onFinishe
                         <p className="font-semibold">Thuốc ({prescription.lines?.length ?? 0})</p>
                         <ul className="list-inside list-decimal">
                             {(prescription.lines ?? []).map((line) => (
-                                <li key={line.medicineId}>{line.name} — {Number(line.quantity).toLocaleString('vi-VN')} {line.unit}; {line.dosePerTime} × {line.timesPerDay} lần/ngày × {line.days} ngày</li>
+                                <li key={line.medicineId}>
+                                    <span className="font-medium">{line.name}</span>
+                                    <span className="block pl-4">
+                                        Số lượng: <span className="font-semibold">{quantityText(line.quantity)} {line.unit}</span>
+                                        {' · '}Liều dùng: {doseLabel(line)} × {line.timesPerDay} lần/ngày × {line.days} ngày
+                                        {line.usage ? ` · Cách dùng: ${line.usage}` : ''}
+                                    </span>
+                                </li>
                             ))}
                         </ul>
                     </div>
@@ -99,9 +106,7 @@ export function PrescriptionSubmitDialog({ prescription, api, onClose, onFinishe
                                 value={password}
                                 onChange={(event) => setPassword(event.target.value)}
                                 className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                            />
-                            <p className="mt-1 text-xs text-slate-500">{SUBMIT_MSG.SIGN_IN_HINT}</p>
-                        </div>
+                            />                        </div>
                     )}
                     {message && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800">{message}</p>}
 

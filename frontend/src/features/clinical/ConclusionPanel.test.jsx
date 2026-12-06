@@ -121,8 +121,8 @@ describe('ConclusionPanel (UC-56)', () => {
     it('keeps the diagnoses read-only once sent with a prescription (AF-02, BR-47)', async () => {
         render(<ConclusionPanel visitId="v1" api={api({ getConclusion: vi.fn().mockResolvedValue({ ...savedForm, diagnosesLocked: true }) })} />);
 
-        expect(await screen.findByText(MSG.DIAGNOSES_LOCKED)).toBeInTheDocument();
-        expect(screen.getByText('J02.0')).toBeInTheDocument();
+        expect(await screen.findByText('J02.0')).toBeInTheDocument();
+        expect(screen.queryByText(MSG.DIAGNOSES_LOCKED)).not.toBeInTheDocument();
         expect(screen.queryByLabelText(/^Bệnh chính/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Xóa J02.0' })).not.toBeInTheDocument();
         expect(screen.getByLabelText(/^Lời dặn/)).toHaveValue('Uống nhiều nước');
