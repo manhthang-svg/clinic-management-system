@@ -70,22 +70,20 @@ describe('UC-60 In đơn thuốc', () => {
 
         expect(client.getPrescriptionPrint).toHaveBeenCalledWith('p1', expect.any(AbortSignal));
         expect(within(sheet).getByText('79001abc1234-c')).toBeInTheDocument();
-        expect(within(sheet).getByTitle('Mã QR của đơn thuốc 79001abc1234-c')).toBeInTheDocument();
+        expect(within(sheet).getByRole('img', { name: 'Mã vạch 79001abc1234-c' })).toBeInTheDocument();
         expect(within(sheet).getByText(/Paracetamol \(Hapacol\) 500mg/)).toBeInTheDocument();
         expect(within(sheet).getByText('06')).toBeInTheDocument();
         expect(within(sheet).getByText(/J02\.9 – Viêm họng cấp/)).toBeInTheDocument();
         expect(within(sheet).getByText('(Ký, ghi rõ họ tên)')).toBeInTheDocument();
         expect(within(sheet).queryByText(/ký số/i)).not.toBeInTheDocument();
-        expect(within(sheet).getByTestId('print-mark'))
-            .toHaveTextContent('Bản in từ đơn thuốc điện tử 79001abc1234-c lưu tại Phòng khám METPH.');
+        // Khong con dong 'Ban in tu don thuoc dien tu...' cuoi phieu
+        expect(within(sheet).queryByText(/Bản in từ đơn thuốc điện tử/)).not.toBeInTheDocument();
         expect(client.preparePrescriptionPrint).not.toHaveBeenCalled();
 
         await user.click(within(dialog).getByRole('button', { name: 'In' }));
 
         expect(client.preparePrescriptionPrint).toHaveBeenCalledWith('p1');
         expect(print).toHaveBeenCalledTimes(1);
-        expect(within(dialog).getByTestId('print-mark'))
-            .toHaveTextContent('lưu tại Phòng khám METPH; người in ThS. BS An, 11:00 12/11/2026.');
     });
 
     it('shows MSG135 when the server refuses the print', async () => {

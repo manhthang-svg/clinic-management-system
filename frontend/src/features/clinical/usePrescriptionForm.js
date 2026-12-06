@@ -302,9 +302,6 @@ export const PRINT_MSG = {
     NOT_PRINTABLE: 'Gửi đơn thành công trước khi in.', // MSG135 (ASSUMPTION wording)
     // PO 23/11/2026: the conclusion, prescription and appointment are printed once the record is closed.
     RECORD_NOT_CLOSED: 'Vui lòng xác nhận kết luận trước khi in.', // MSG61
-    // Luật GDĐT Điều 12 khoản 2: the mark of a paper copy converted from the data message (ASSUMPTION wording, TBD).
-    MARK: (code, facility) => `Bản in từ đơn thuốc điện tử ${code} lưu tại ${facility}`,
-    PRINTED_BY: (name, time) => `; người in ${name}, ${time}`,
 };
 
 /** BR-59-13: "{hoatchat} ({tenthuocvattu}) {hamluong}" for every line until the catalog marks multi-ingredient products. */
@@ -340,13 +337,6 @@ export function longDate(value) {
     if (!value) return 'Ngày …… tháng …… năm ……';
     const part = parts(value, { day: '2-digit', month: '2-digit', year: 'numeric' });
     return `Ngày ${part('day')} tháng ${part('month')} năm ${part('year')}`;
-}
-
-/** "10:05 12/11/2026" for an instant, in the clinic's time zone. */
-export function dateTime(value) {
-    if (!value) return '';
-    const part = parts(value, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    return `${part('hour')}:${part('minute')} ${part('day')}/${part('month')}/${part('year')}`;
 }
 
 /** The Vietnamese message of a failed UC-60 call. */

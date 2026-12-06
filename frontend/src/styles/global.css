@@ -853,22 +853,6 @@ p[role='alert']:not(.banner) {
     visibility: visible !important;
   }
 
-  /* BF-04: the examination conclusion across the printable width, like the follow-up slip. */
-  .conclusion-print {
-    position: absolute;
-    inset: 0 0 auto 0;
-    color: #000 !important;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  .conclusion-print .conclusion-sheet {
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-  }
-
   /* UC-62: the Giấy hẹn khám lại on one A4 page, its lines spread evenly from top to bottom. */
   @page follow-up-a4 {
     size: A4 portrait;
@@ -912,8 +896,14 @@ p[role='alert']:not(.banner) {
     height: 30mm !important;
   }
 
-  /* UC-57: the conclusion slip across the printable width, like the follow-up slip. */
+  /* UC-57: phieu ket luan tren 1 trang A4 dung, can deu 2 le trai phai nhu giay hen tai kham. */
+  @page conclusion-a4 {
+    size: A4 portrait;
+    margin: 15mm 20mm;
+  }
+
   .conclusion-print {
+    page: conclusion-a4;
     position: absolute;
     inset: 0 0 auto 0;
     color: #000 !important;
@@ -925,11 +915,42 @@ p[role='alert']:not(.banner) {
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    /* Them khoang trong deu 2 ben, ngoai le trang */
+    padding: 0 10mm !important;
+    /* Chieu cao in duoc cua A4 tru le, bot 1 chut de khong tran sang trang 2; cac dong gian deu tu tren xuong */
+    min-height: 260mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 14pt !important;
+    line-height: 1.6 !important;
   }
 
-  /* UC-60: the prescription of TT 26/2025 Phụ lục I across the printable width, like the paraclinical order. */
+  .conclusion-print .conclusion-sheet > * {
+    margin: 0 !important;
+  }
+
+  .conclusion-print .conclusion-sheet h2 {
+    font-size: 20pt !important;
+    padding: 4mm 0 !important;
+  }
+
+  .conclusion-print .conclusion-sheet .signature-space {
+    height: 30mm !important;
+  }
+
+  .conclusion-print .conclusion-sheet .text-\[12px\] {
+    font-size: 12pt !important;
+  }
+
+  /* UC-60: don thuoc TT 26/2025 Phu luc I tren trang A4 dung, gian deu nhu phieu ket luan. */
+  @page prescription-a4 {
+    size: A4 portrait;
+    margin: 15mm 20mm;
+  }
+
   .prescription-print {
+    page: prescription-a4;
     position: absolute;
     inset: 0 0 auto 0;
     color: #000 !important;
@@ -941,7 +962,36 @@ p[role='alert']:not(.banner) {
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    /* Them khoang trong deu 2 ben, ngoai le trang */
+    padding: 0 10mm !important;
+    /* It nhat 1 trang A4 (tru le); cac khoi gian deu tu tren xuong. Don nhieu thuoc thi tu keo dai sang trang sau. */
+    min-height: 260mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 13pt !important;
+    line-height: 1.6 !important;
+  }
+
+  .prescription-print .prescription-sheet > * {
+    margin: 0 !important;
+  }
+
+  .prescription-print .prescription-sheet h2 {
+    font-size: 20pt !important;
+    padding: 4mm 0 !important;
+  }
+
+  .prescription-print .prescription-sheet .text-\[12px\] {
+    font-size: 11.5pt !important;
+  }
+
+  .prescription-print .prescription-sheet .text-\[11px\] {
+    font-size: 10.5pt !important;
+  }
+
+  .prescription-print .prescription-sheet .signature-space {
+    height: 30mm !important;
   }
 
   /* UC-50: one sheet with every service and its room (BR-50-04), across the printable width like the result slips. */

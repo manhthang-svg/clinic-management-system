@@ -76,6 +76,8 @@ public class ConclusionPrintServiceImpl implements ConclusionPrintService {
                 .orElseThrow(() -> new AppException(ErrorCode.CLINIC_FACILITY_NOT_CONFIGURED));
         Visit visit = context.visit();
         Patient patient = context.patient();
+        // So the va han the BHYT chi in cho luot kham BHYT
+        boolean insured = visit.getDoituongbnLoai() == clinic.backend.enums.VisitDoituongbnLoai.BHYT;
         return new ConclusionSlipResponse(
                 visit.getId(),
                 visit.getSovaovien(),
@@ -85,7 +87,10 @@ public class ConclusionPrintServiceImpl implements ConclusionPrintService {
                         facility.getTenCskcb(), facility.getDiachi(), facility.getSodienthoai()),
                 new ConclusionSlipResponse.PatientInfo(
                         patient.getMabenhnhan(), patient.getHoten(), patient.getNgaysinh(),
-                        gender(patient.getGioitinh()), text(PrescriptionPayloadBuilder.address(patient))),
+                        gender(patient.getGioitinh()), text(PrescriptionPayloadBuilder.address(patient)),
+                        insured ? text(visit.getMabhyt()) : null,
+                        insured ? visit.getTungaybhyt() : null,
+                        insured ? visit.getDenngaybhyt() : null),
                 FollowUpRules.visitDate(visit.getThoigianvaovien()),
                 roomRepository.findById(visit.getRoomId()).map(Room::getRoomName).orElse(null),
                 new Icd10OptionResponse(conclusion.getMaicd(), conclusion.getTenicd()),

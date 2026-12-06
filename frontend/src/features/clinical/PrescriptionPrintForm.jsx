@@ -1,5 +1,5 @@
-import { QRCodeSVG } from 'qrcode.react';
-import { PRINT_MSG, dateTime, doseLabel, longDate, medicineLabel, quantityText, shortDate } from './usePrescriptionForm';
+import { Barcode } from '../technician/Barcode';
+import { doseLabel, longDate, medicineLabel, quantityText, shortDate } from './usePrescriptionForm';
 
 function Row({ label, children }) {
     return <p><span className="font-semibold">{label}</span> {children || '……'}</p>;
@@ -14,8 +14,8 @@ function Box({ checked }) {
 }
 
 /**
- * UC-60 Print Prescription: the form of TT 26/2025 Phụ lục I (BR-59-13) with the code and its QR code (ASSUMPTION:
- * QR content = the code), the data sent to the national system and the mark of a printout
+ * UC-60 Print Prescription: the form of TT 26/2025 Phụ lục I (BR-59-13) with the code and its barcode (ASSUMPTION:
+ * barcode content = the code), the data sent to the national system and the mark of a printout
  * converted from the electronic prescription (Luật GDĐT Điều 12 khoản 2, ASSUMPTION wording).
  */
 export function PrescriptionPrintForm({ form }) {
@@ -34,10 +34,10 @@ export function PrescriptionPrintForm({ form }) {
                     {facility.address && <div className="text-[12px]">Địa chỉ: {facility.address}</div>}
                     {facility.phone && <div className="text-[12px]">Điện thoại: {facility.phone}</div>}
                 </div>
-                <div className="flex flex-col items-end gap-1 text-right">
-                    <QRCodeSVG value={form.prescriptionCode} size={76} level="M" title={`Mã QR của đơn thuốc ${form.prescriptionCode}`} />
+                {/* Ma vach va dong ma don can giua voi nhau, giong phieu ket luan */}
+                <div className="flex shrink-0 flex-col items-center text-center">
+                    <Barcode value={form.prescriptionCode} module={1.1} showValue={false} />
                     <div>Mã đơn thuốc: <strong className="font-mono">{form.prescriptionCode}</strong></div>
-                    {form.copy && <div className="font-extrabold">BẢN SAO</div>}
                 </div>
             </header>
 
@@ -88,7 +88,6 @@ export function PrescriptionPrintForm({ form }) {
 
             {form.notes && <Row label="Lưu ý:">{form.notes}</Row>}
             <Row label="Lời dặn:">{form.advice}</Row>
-            {form.followUpDate && <Row label="Ngày tái khám:">{shortDate(form.followUpDate)}</Row>}
 
             <div className="flex justify-end pt-1">
                 <div className="w-72 text-center">
@@ -96,7 +95,7 @@ export function PrescriptionPrintForm({ form }) {
                     <div className="font-bold">Bác sỹ/Y sỹ khám bệnh</div>
                     {/* TT 26/2025 Phụ lục I: signed by hand; the digital signature is out of scope (BR-47). */}
                     <div className="italic">(Ký, ghi rõ họ tên)</div>
-                    <div className="h-14" aria-hidden="true" />
+                    <div className="signature-space h-14" aria-hidden="true" />
                     <div className="font-bold">{form.doctorName}</div>
                 </div>
             </div>
@@ -107,10 +106,6 @@ export function PrescriptionPrintForm({ form }) {
                 {child && <p>- Họ và tên người đưa trẻ đến khám bệnh, chữa bệnh: {child.accompanyingPerson || '……'}</p>}
             </div>
 
-            <p className="border-t border-black pt-1 text-[11px] italic" data-testid="print-mark">
-                {PRINT_MSG.MARK(form.prescriptionCode, facility.name)}
-                {form.printedAt ? PRINT_MSG.PRINTED_BY(form.printedBy, dateTime(form.printedAt)) : ''}.
-            </p>
         </article>
     );
 }

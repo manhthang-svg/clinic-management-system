@@ -42,7 +42,11 @@ public record ConclusionSlipResponse(
     }
 
     // UC-57: benh nhan in tren phieu
-    /** {@code gender} is "Nam", "Nữ" or null. */
-    public record PatientInfo(String patientCode, String fullName, LocalDate birthDate, String gender, String address) {
+    /**
+     * {@code gender} is "Nam", "Nữ" or null. The insurance card number and validity are filled for a BHYT visit only.
+     */
+    public record PatientInfo(
+            String patientCode, String fullName, LocalDate birthDate, String gender, String address,
+            String insuranceNumber, LocalDate insuranceValidFrom, LocalDate insuranceValidTo) {
     }
 }
