@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
 import { PrescriptionPanel } from './PrescriptionPanel';
-import { MSG, suggestedQuantity } from './usePrescriptionForm';
+import { MSG, doseLabel, suggestedQuantity } from './usePrescriptionForm';
 
 const amoxicillin = {
     id: 'm1', code: 'AMO500', name: 'Amoxicilin 500mg', activeIngredient: 'Amoxicilin', strength: '500mg',
@@ -42,7 +42,7 @@ async function addAmoxicillin(user) {
 }
 
 async function fillLine(user, { days = '7' } = {}) {
-    await user.type(screen.getByLabelText(/^Liều mỗi lần/), '1 viên');
+    await user.type(screen.getByLabelText(/^Liều mỗi lần/), '1');
     await user.type(screen.getByLabelText(/^Số lần\/ngày/), '3');
     await user.type(screen.getByLabelText(/^Số ngày/), days);
     await user.type(screen.getByLabelText(/^Cách dùng/), 'Uống sau ăn');
@@ -65,13 +65,13 @@ describe('PrescriptionPanel (UC-59)', () => {
 
         await addAmoxicillin(user);
         await fillLine(user);
-        // SL chi doc, tu tinh = 1 x 3 x 7
-        expect(screen.getByLabelText(/^Số lượng/)).toHaveValue('21');
-        expect(screen.getByLabelText(/^Số lượng/)).toHaveAttribute('readonly');
+        // SL tinh san = 1 x 3 x 7, bac si van sua duoc
+        expect(screen.getByLabelText(/^Số lượng/)).toHaveValue(21);
+        expect(screen.getByLabelText(/^Số lượng/)).not.toHaveAttribute('readonly');
         await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
 
         expect(client.savePrescription).toHaveBeenCalledWith('v1', expect.objectContaining({
-            lines: [{ medicineId: 'm1', quantity: 21, dosePerTime: '1 viên', timesPerDay: 3, days: 7, usage: 'Uống sau ăn', note: null }],
+            lines: [{ medicineId: 'm1', quantity: 21, dosePerTime: '1', timesPerDay: 3, days: 7, usage: 'Uống sau ăn', note: null }],
             version: null,
         }));
         expect(await screen.findByText('79001abc1234-c')).toBeInTheDocument();
@@ -137,28 +137,24 @@ describe('PrescriptionPanel (UC-59)', () => {
 
         const table = screen.getByRole('table', { name: 'Các thuốc trong đơn' });
         const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
-        expect(headers).toEqual(expect.arrayContaining(['Tên thuốc', 'Hoạt chất', 'ĐVT', 'Đường dùng', 'SL', 'Cách dùng']));
+        // Cot bat buoc co dau * do
+        expect(headers).toEqual(expect.arrayContaining(['Tên thuốc', 'Hoạt chất', 'ĐVT', 'Đường dùng', 'Liều mỗi lần*', 'SL*', 'Cách dùng*', 'Ghi chú']));
         const row = within(table).getByRole('row', { name: /Amoxicilin 500mg/ });
         expect(row).toHaveTextContent('Amoxicilin 500mg');
         expect(row).toHaveTextContent('Viên');
         expect(row).toHaveTextContent('Uống');
     });
 
-    it('moves a medicine up and saves the new order', async () => {
+    it('removes a medicine with the delete button only, without move buttons', async () => {
         const user = userEvent.setup();
-        const paracetamol = { ...amoxicillin, id: 'm2', code: 'PARA500', name: 'Paracetamol 500mg', activeIngredient: 'Paracetamol' };
-        const client = api({ searchMedicines: vi.fn().mockResolvedValue([amoxicillin, paracetamol]) });
-        render(<PrescriptionPanel visitId="v1" api={client} />);
+        render(<PrescriptionPanel visitId="v1" api={api()} />);
         await screen.findByText('Penicillin');
         await addAmoxicillin(user);
-        await user.type(screen.getByLabelText('Thêm thuốc'), 'para');
-        await user.click(await screen.findByRole('option', { name: /Paracetamol 500mg/ }));
 
-        await user.click(screen.getByRole('button', { name: 'Đưa Paracetamol 500mg lên' }));
+        expect(screen.queryByRole('button', { name: 'Đưa Amoxicilin 500mg lên' })).not.toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Xóa Amoxicilin 500mg' }));
 
-        expect(screen.getByRole('button', { name: 'Đưa Paracetamol 500mg lên' })).toBeDisabled();
-        const names = screen.getAllByRole('row').map((row) => row.textContent).filter((text) => /mg/.test(text));
-        expect(names[0]).toContain('Paracetamol 500mg');
+        expect(screen.getByText('Chưa có thuốc nào trong đơn.')).toBeInTheDocument();
     });
 
     it('saves without an allergy check even when the patient has a recorded drug allergy', async () => {
@@ -177,7 +173,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         expect(client.savePrescription.mock.calls[0][1]).not.toHaveProperty('confirmAllergy');
     });
 
-    it('needs a whole dose of the unit because the quantity is worked out from it (BR-59-04)', async () => {
+    it('takes a decimal dose without unit and rounds the quantity up (BR-59-04)', async () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
@@ -185,19 +181,60 @@ describe('PrescriptionPanel (UC-59)', () => {
         await addAmoxicillin(user);
         await fillLine(user);
         const dose = screen.getByLabelText(/^Liều mỗi lần/);
+        expect(dose).toHaveAttribute('placeholder', 'Số viên, VD: 0,5');
 
+        // A dose with its unit is refused: the column takes a number only.
         await user.clear(dose);
-        await user.type(dose, '½ viên');
-        expect(screen.getByLabelText(/^Số lượng/)).toHaveValue('');
+        await user.type(dose, '1 viên');
+        expect(screen.getByLabelText(/^Số lượng/)).toHaveValue(null);
         await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
-        expect(screen.getByText(MSG.DOSE_WHOLE)).toBeInTheDocument();
+        expect(screen.getByText(MSG.DOSE_INVALID)).toBeInTheDocument();
         expect(client.savePrescription).not.toHaveBeenCalled();
 
+        // 0,5 × 3 lần × 7 ngày = 10,5 -> 11
         await user.clear(dose);
-        await user.type(dose, '2');
-        expect(screen.getByLabelText(/^Số lượng/)).toHaveValue('42');
+        await user.type(dose, '0,5');
+        const quantity = screen.getByLabelText(/^Số lượng/);
+        expect(quantity).toHaveValue(11);
+
+        // Bac si sua SL tinh san 11 thanh 12: gui 12
+        await user.clear(quantity);
+        await user.type(quantity, '12');
         await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
-        expect(client.savePrescription.mock.calls[0][1].lines[0].quantity).toBe(42);
+        expect(client.savePrescription.mock.calls[0][1].lines[0]).toMatchObject({ dosePerTime: '0,5', quantity: 12 });
+    });
+
+    it('takes a free-text dose and the quantity the doctor enters for a packaged medicine (Lọ)', async () => {
+        const user = userEvent.setup();
+        const spray = {
+            id: 'm2', code: 'BEN', name: 'Benasal', activeIngredient: 'Budesonid', strength: '12,8mg/10ml',
+            route: 'Xịt mũi', unit: 'Lọ',
+        };
+        const client = api({ searchMedicines: vi.fn().mockResolvedValue([spray]) });
+        render(<PrescriptionPanel visitId="v1" api={client} />);
+        await screen.findByText('Penicillin');
+        await user.type(screen.getByLabelText('Thêm thuốc'), 'bena');
+        await user.click(await screen.findByRole('option', { name: /Benasal/ }));
+
+        expect(screen.getByLabelText(/^Liều mỗi lần/)).toHaveAttribute('placeholder', 'VD: 2 nhát, 1 giọt,...');
+        await user.type(screen.getByLabelText(/^Liều mỗi lần/), '2 nhát mỗi bên mũi');
+        await user.type(screen.getByLabelText(/^Số lần\/ngày/), '2');
+        await user.type(screen.getByLabelText(/^Số ngày/), '10');
+        await user.type(screen.getByLabelText(/^Cách dùng/), 'Xịt sau khi vệ sinh mũi');
+        const quantity = screen.getByLabelText(/^Số lượng/);
+        expect(quantity).not.toHaveAttribute('readonly');
+        expect(quantity).toHaveValue(null);
+
+        // SL de trong thi bao bat buoc
+        await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
+        expect(screen.getByText(MSG.required('Số lượng'))).toBeInTheDocument();
+        expect(client.savePrescription).not.toHaveBeenCalled();
+
+        await user.type(quantity, '1');
+        await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
+        expect(client.savePrescription.mock.calls[0][1].lines[0]).toMatchObject({
+            medicineId: 'm2', dosePerTime: '2 nhát mỗi bên mũi', quantity: 1,
+        });
     });
 
     it('shows MSG106 under the line when a medicine left the ordinary group (EF-03)', async () => {
@@ -251,18 +288,39 @@ describe('PrescriptionPanel (UC-59)', () => {
 });
 
 describe('suggestedQuantity', () => {
-    it('multiplies a whole dose of the dispensing unit by times a day and days (BR-59-04)', () => {
-        expect(suggestedQuantity({ dosePerTime: '1 viên', unit: 'Viên', timesPerDay: '3', days: '7' })).toBe(21);
-        expect(suggestedQuantity({ dosePerTime: '2', unit: 'Viên', timesPerDay: '2', days: '5' })).toBe(20);
-        expect(suggestedQuantity({ dosePerTime: '1 ống', unit: 'Ống', timesPerDay: '2', days: '3' })).toBe(6);
+    const tablet = (dosePerTime, timesPerDay, days) => ({ unit: 'Viên', dosePerTime, timesPerDay, days });
+
+    it('multiplies the dose by times a day and days, rounding up to a whole unit (BR-59-04)', () => {
+        expect(suggestedQuantity(tablet('1', '3', '7'))).toBe(21);
+        expect(suggestedQuantity(tablet('0,5', '2', '7'))).toBe(7);
+        expect(suggestedQuantity(tablet('0.5', '1', '3'))).toBe(2);
+        expect(suggestedQuantity(tablet('1/2', '1', '3'))).toBe(2);
+        expect(suggestedQuantity(tablet('1/3', '3', '1'))).toBe(1);
+        expect(suggestedQuantity(tablet('1,25', '3', '1'))).toBe(4);
+        expect(suggestedQuantity({ unit: 'Gói', dosePerTime: '1', timesPerDay: '2', days: '3' })).toBe(6);
+        expect(suggestedQuantity({ unit: 'Ống', dosePerTime: '1', timesPerDay: '3', days: '5' })).toBe(15);
     });
 
-    it('suggests nothing for another unit, a split dose, free text or a total over 9,999', () => {
-        expect(suggestedQuantity({ dosePerTime: '500 mg', unit: 'Viên', timesPerDay: '3', days: '5' })).toBeNull();
-        expect(suggestedQuantity({ dosePerTime: '5 ml', unit: 'Lọ', timesPerDay: '3', days: '5' })).toBeNull();
-        expect(suggestedQuantity({ dosePerTime: '0,5 viên', unit: 'Viên', timesPerDay: '3', days: '5' })).toBeNull();
-        expect(suggestedQuantity({ dosePerTime: '1/2 viên', unit: 'Viên', timesPerDay: '2', days: '5' })).toBeNull();
-        expect(suggestedQuantity({ dosePerTime: 'theo chỉ dẫn', unit: 'Viên', timesPerDay: '1', days: '3' })).toBeNull();
-        expect(suggestedQuantity({ dosePerTime: '50 viên', unit: 'Viên', timesPerDay: '24', days: '90' })).toBeNull();
+    it('suggests nothing for a dose with a unit, more than 2 decimals, free text or a total over 9,999', () => {
+        expect(suggestedQuantity(tablet('1 viên', '3', '5'))).toBeNull();
+        expect(suggestedQuantity(tablet('500 mg', '3', '5'))).toBeNull();
+        expect(suggestedQuantity(tablet('0,125', '3', '5'))).toBeNull();
+        expect(suggestedQuantity(tablet('0', '3', '5'))).toBeNull();
+        expect(suggestedQuantity(tablet('1/0', '3', '5'))).toBeNull();
+        expect(suggestedQuantity(tablet('theo chỉ dẫn', '1', '3'))).toBeNull();
+        expect(suggestedQuantity(tablet('50', '24', '90'))).toBeNull();
+    });
+
+    it('never works out the quantity of a packaged medicine (Lọ, Tuýp, Chai...)', () => {
+        expect(suggestedQuantity({ unit: 'Lọ', dosePerTime: '2', timesPerDay: '2', days: '10' })).toBeNull();
+        expect(suggestedQuantity({ unit: 'Tuýp', dosePerTime: '1', timesPerDay: '2', days: '7' })).toBeNull();
+    });
+
+    it('shows a number-only dose with the dispensing unit of a counted medicine only', () => {
+        expect(doseLabel({ dosePerTime: '0,5', unit: 'Viên' })).toBe('0,5 viên');
+        // An older prescription that already wrote the unit keeps it as it is.
+        expect(doseLabel({ dosePerTime: '1 viên', unit: 'Viên' })).toBe('1 viên');
+        expect(doseLabel({ dosePerTime: '2', unit: 'Lọ' })).toBe('2');
+        expect(doseLabel({ dosePerTime: '2 nhát mỗi bên mũi', unit: 'Lọ' })).toBe('2 nhát mỗi bên mũi');
     });
 });

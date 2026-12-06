@@ -108,9 +108,20 @@ final class PrescriptionPayloadBuilder {
      */
     static String usage(PrescriptionDetail detail) {
         String dosing = "%s × %d/ngày × %d ngày, %s".formatted(
-                detail.getLieuMoiLan(), detail.getSoLanNgay(), detail.getSoNgayDung(), detail.getCachdung());
+                doseText(detail), detail.getSoLanNgay(), detail.getSoNgayDung(), detail.getCachdung());
         String route = text(detail.getDuongdung());
         return route == null ? dosing : route + ": " + dosing;
+    }
+
+    // Viên/Gói/Ống: lieu chi la so (vd "0,5") thi them don vi tinh: "0,5 viên"; don cu da ghi kem don vi ("1 viên")
+    // giu nguyen. Don vi khac (Tuýp, Lọ...): lieu la chu bac si ghi ("2 nhát mỗi bên mũi"), khong them don vi.
+    static String doseText(PrescriptionDetail detail) {
+        String dose = text(detail.getLieuMoiLan());
+        if (dose == null) return "";
+        String unit = text(detail.getDonvitinh());
+        boolean numberOnly = PrescriptionServiceImpl.doseValue(dose) != null;
+        return numberOnly && PrescriptionServiceImpl.countedUnit(unit)
+                ? dose + " " + unit.toLowerCase(java.util.Locale.forLanguageTag("vi")) : dose;
     }
 
     // UC-90 buoc 5: ten thuong mai kem ham luong (BR-144)

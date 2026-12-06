@@ -13,7 +13,6 @@ export const FOLLOW_UP_MSG = {
     DISCARD: 'Bạn có các thay đổi chưa được lưu. Bạn có muốn loại bỏ những thay đổi này không?', // MSG38
     TOO_FAR: 'Ngày tái khám không được quá 365 ngày sau ngày khám.', // MSG125 (ASSUMPTION)
     // MSG126 (ASSUMPTION): BR-59-08, a change after the prescription was sent does not reach it.
-    PRESCRIPTION_SENT: (date) => `Đơn thuốc đã gửi với ngày tái khám ${date || 'không có'}. Lịch hẹn thay đổi sau khi gửi không làm thay đổi đơn đã gửi.`,
     CONCLUSION_REQUIRED: 'Vui lòng lưu kết luận trước khi hẹn tái khám.', // MSG127 (ASSUMPTION)
     NOT_SCHEDULED: 'Lịch hẹn tái khám đã được sử dụng hoặc đã hủy, không thể sửa hoặc in.', // MSG128 (ASSUMPTION)
     // PO 23/11/2026: the slip is printed once the record is closed (MSG61).
@@ -28,7 +27,6 @@ export const FOLLOW_UP_MSG = {
     // UC-75 (ASSUMPTION): the reminder email is sent automatically, once, before the follow-up date.
     REMINDER_PLANNED: (days) => `Hệ thống sẽ tự động gửi email nhắc lịch cho bệnh nhân trước ngày tái khám ${days} ngày.`,
     REMINDER_SENT: (time) => `Đã gửi email nhắc lịch tái khám cho bệnh nhân lúc ${time}.`,
-    REMINDER_NO_EMAIL: 'Bệnh nhân chưa có email nên sẽ không nhận được email nhắc lịch tái khám.',
 };
 
 /** Lịch hẹn statuses (V7); only SCHEDULED is made and changed by the Doctor. */
@@ -135,7 +133,7 @@ export function reminderNotice(data) {
     if (!appointment) return null;
     if (appointment.reminderSentAt) return FOLLOW_UP_MSG.REMINDER_SENT(clinicDateTime(appointment.reminderSentAt));
     if (appointment.status !== 'SCHEDULED') return null;
-    if (!data.patientHasEmail) return FOLLOW_UP_MSG.REMINDER_NO_EMAIL;
-    if (data.reminderDaysBefore == null) return null;
+    // Benh nhan chua co email: khong bao gi
+    if (!data.patientHasEmail || data.reminderDaysBefore == null) return null;
     return FOLLOW_UP_MSG.REMINDER_PLANNED(data.reminderDaysBefore);
 }

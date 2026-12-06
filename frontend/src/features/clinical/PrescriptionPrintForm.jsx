@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { PRINT_MSG, dateTime, longDate, medicineLabel, quantityText, shortDate } from './usePrescriptionForm';
+import { PRINT_MSG, dateTime, doseLabel, longDate, medicineLabel, quantityText, shortDate } from './usePrescriptionForm';
 
 function Row({ label, children }) {
     return <p><span className="font-semibold">{label}</span> {children || '……'}</p>;
@@ -78,7 +78,7 @@ export function PrescriptionPrintForm({ form }) {
                                 <span className="shrink-0 tabular-nums">SL: <strong>{quantityText(line.quantity)}</strong> {line.unit}</span>
                             </div>
                             <div className="pl-4 italic">
-                                {line.route ? `${line.route}: ` : ''}{line.dosePerTime} × {line.timesPerDay} lần/ngày × {line.days} ngày; {line.usage}
+                                {line.route ? `${line.route}: ` : ''}{doseLabel(line)} × {line.timesPerDay} lần/ngày × {line.days} ngày; {line.usage}
                                 {line.note ? ` (${line.note})` : ''}
                             </div>
                         </li>

@@ -323,21 +323,29 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             SavePrescriptionRequest.Line line, int index, Map<UUID, MedicineCatalog> medicines,
             boolean longTermAllowed) {
         String dose = requiredText(line.dosePerTime(), "dosePerTime", index, DOSE_MAX);
-        // so luong tu tinh = lieu x lan/ngay x so ngay (o SL chi doc o FE) nen lieu phai la so nguyen theo don vi
-        // tinh: "1" hoac "1 viên" voi thuoc tinh theo Viên (giong FE doseCount)
-        MedicineCatalog medicine = medicines.get(line.medicineId());
-        Integer dosePerTime = doseCount(dose, medicine == null ? null : medicine.getDonvitinh());
-        if (dosePerTime == null) throw invalid("dosePerTime", index, "NOT_WHOLE");
+        boolean counted = countedUnit(medicines.get(line.medicineId()).getDonvitinh());
+        // Don vi Viên/Gói/Ống: lieu moi lan chi la so (khong kem don vi): so nguyen, so thap phan toi da 2 chu so
+        // ("0,5", "1.5") hoac phan so ("1/2"); giong FE doseValue. Don vi khac (Tuýp, Lọ...): lieu la chu tu do.
+        BigDecimal dosePerTime = counted ? doseValue(dose) : null;
+        if (counted && dosePerTime == null) throw invalid("dosePerTime", index, "INVALID");
         Short times = line.timesPerDay();
         if (times == null) throw invalid("timesPerDay", index, "REQUIRED");
         if (times < 1 || times > MAX_TIMES_PER_DAY) throw invalid("timesPerDay", index, "RANGE");
         Short days = line.days();
         if (days == null) throw invalid("days", index, "REQUIRED");
         if (days < 1 || days > MAX_DAYS) throw invalid("days", index, "RANGE");
-        // BR-59-04: a whole number of the dispensing unit from 1 to 9,999 (TT 26/2025 Điều 6 khoản 7a), always worked
-        // out here from the dose, times a day and days; the quantity sent by the client is not trusted.
-        BigDecimal quantity = BigDecimal.valueOf((long) dosePerTime * times * days);
-        if (quantity.compareTo(MAX_QUANTITY) > 0) {
+        // BR-59-04: a whole number of the dispensing unit from 1 to 9,999, as the doctor sends it. Viên/Gói/Ống: the
+        // screen fills it from the dose, times a day and days, rounded UP (0,5 x 1 x 3 = 1,5 -> 2), and the doctor may
+        // change it; worked out here the same way when none is sent. Other units (Tuýp, Lọ, Chai...): the dose is not in
+        // the dispensing unit, so the doctor must enter it.
+        BigDecimal quantity = line.quantity();
+        if (quantity == null && counted) {
+            quantity = dosePerTime.multiply(BigDecimal.valueOf((long) times * days))
+                    .setScale(0, java.math.RoundingMode.CEILING);
+        }
+        if (quantity == null) throw invalid("quantity", index, "REQUIRED");
+        if (quantity.stripTrailingZeros().scale() > 0) throw invalid("quantity", index, "RANGE");
+        if (quantity.compareTo(BigDecimal.ONE) < 0 || quantity.compareTo(MAX_QUANTITY) > 0) {
             throw invalid("quantity", index, "RANGE");
         }
         if (days > MAX_DAYS_WITHOUT_LONG_TERM_DISEASE && !longTermAllowed) {
@@ -346,27 +354,44 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         String usage = requiredText(line.usage(), "usage", index, USAGE_MAX);
         // BR-107: cach dung 2-255 ky tu
         if (usage.length() < USAGE_MIN) throw invalid("usage", index, "TOO_SHORT");
-        return new ValidLine(medicines.get(line.medicineId()), quantity.setScale(0), dose, times, days, usage,
-                normalize(line.note()));
+        return new ValidLine(medicines.get(line.medicineId()), quantity.setScale(0, java.math.RoundingMode.UNNECESSARY),
+                dose, times, days, usage, normalize(line.note()));
     }
 
-    private static final java.util.regex.Pattern DOSE = java.util.regex.Pattern.compile("^\\s*(\\d+)\\s*(.*?)\\s*$");
-    private static final java.util.Locale VIETNAMESE = java.util.Locale.forLanguageTag("vi");
+    /** Don vi tinh dem duoc theo lieu: SL tu tinh. Don vi khac (Tuýp, Lọ, Chai...) bac si tu nhap SL. */
+    static final Set<String> COUNTED_UNITS = Set.of("viên", "gói", "ống");
 
-    // UC-59 buoc 6: lieu la so nguyen theo don vi tinh (BR-107)
-    /** So nguyen lieu moi lan theo don vi tinh ("2" / "2 viên"), null neu khong phai dang do hoac khac don vi. */
-    static Integer doseCount(String dose, String unit) {
-        java.util.regex.Matcher match = DOSE.matcher(dose == null ? "" : dose);
-        if (!match.matches() || match.group(1).length() > 6) {
-            return null;
+    // UC-59 buoc 6: don vi dem duoc theo lieu (BR-107)
+    static boolean countedUnit(String unit) {
+        if (unit == null) return false;
+        String normalized = java.text.Normalizer.normalize(unit.strip(), java.text.Normalizer.Form.NFC);
+        return COUNTED_UNITS.contains(normalized.toLowerCase(java.util.Locale.forLanguageTag("vi")));
+    }
+
+    private static final java.util.regex.Pattern DECIMAL_DOSE =
+            java.util.regex.Pattern.compile("^(\\d{1,6})(?:[.,](\\d{1,2}))?$");
+    private static final java.util.regex.Pattern FRACTION_DOSE =
+            java.util.regex.Pattern.compile("^(\\d{1,6})\\s*/\\s*(\\d{1,6})$");
+
+    // UC-59 buoc 6: lieu moi lan (BR-107)
+    /**
+     * Lieu moi lan lon hon 0, chi gom so: "2", "0,5", "1.5" (toi da 2 chu so thap phan) hoac phan so "1/2"; null neu
+     * khac (vd co don vi "1 viên", "0,125", "0").
+     */
+    static BigDecimal doseValue(String dose) {
+        String text = dose == null ? "" : dose.strip();
+        java.util.regex.Matcher decimal = DECIMAL_DOSE.matcher(text);
+        BigDecimal value = null;
+        if (decimal.matches()) {
+            value = new BigDecimal(decimal.group(1) + (decimal.group(2) == null ? "" : "." + decimal.group(2)));
+        } else {
+            java.util.regex.Matcher fraction = FRACTION_DOSE.matcher(text);
+            if (fraction.matches() && Integer.parseInt(fraction.group(2)) > 0) {
+                value = new BigDecimal(fraction.group(1))
+                        .divide(new BigDecimal(fraction.group(2)), 6, java.math.RoundingMode.HALF_UP);
+            }
         }
-        String doseUnit = match.group(2).toLowerCase(VIETNAMESE);
-        String medicineUnit = unit == null ? "" : unit.strip().toLowerCase(VIETNAMESE);
-        if (!doseUnit.isEmpty() && !doseUnit.equals(medicineUnit)) {
-            return null;
-        }
-        int count = Integer.parseInt(match.group(1));
-        return count > 0 ? count : null;
+        return value != null && value.signum() > 0 ? value : null;
     }
 
     // UC-59 buoc 6: duoc ke tren 30 ngay khong (BR-107)

@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
 import { PrescriptionPanel } from './PrescriptionPanel';
-import { SUBMIT_MSG } from './usePrescriptionForm';
+import { MSG, SUBMIT_MSG } from './usePrescriptionForm';
 
 const saved = {
     visitId: 'v1', prescriptionId: 'p1', version: 3, prescriptionCode: '79001abc1234-c', slipNumber: 'DT-DK1',
@@ -53,14 +53,17 @@ describe('PrescriptionPanel (UC-90 Gửi đơn thuốc điện tử)', () => {
         render(<PrescriptionPanel visitId="v1" api={client} />);
 
         const dialog = await openDialog(user);
+        // So luong gui len duoc ghi ro truoc khi xac nhan
+        expect(dialog).toHaveTextContent('Số lượng: 21 Viên');
         expect(within(dialog).queryByLabelText('Mật khẩu liên thông đơn thuốc')).not.toBeInTheDocument();
         await user.click(within(dialog).getByRole('button', { name: 'Gửi đơn' }));
 
         expect(client.submitPrescription).toHaveBeenCalledWith('p1', 3, undefined);
-        expect(await screen.findByRole('status', { name: 'Kết quả gửi đơn thuốc' }))
-            .toHaveTextContent(SUBMIT_MSG.ACCEPTED('79001abc1234-c'));
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(screen.queryByRole('button', { name: 'Gửi đơn' })).not.toBeInTheDocument();
+        // Gui thanh cong: khong con khung thong bao ket qua va khung "da khoa"
+        expect(screen.queryByRole('status', { name: 'Kết quả gửi đơn thuốc' })).not.toBeInTheDocument();
+        expect(screen.queryByText(MSG.SENT)).not.toBeInTheDocument();
     });
 
     it('asks for the national password when no token is kept, then sends with it (cách B)', async () => {

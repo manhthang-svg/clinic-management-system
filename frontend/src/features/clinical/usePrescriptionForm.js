@@ -14,8 +14,8 @@ export const MSG = {
     SAVED: 'Đơn thuốc cập nhật thành công.', // MSG03
     NO_LINE: 'Vui lòng thêm ít nhất một thuốc vào đơn.', // MSG02
     QUANTITY: `Số lượng phải là số nguyên từ 1 đến ${LIMITS.quantity.toLocaleString('vi-VN')}.`, // MSG05
-    // SL tu tinh = lieu x lan/ngay x so ngay nen lieu phai la so nguyen theo don vi tinh
-    DOSE_WHOLE: 'Liều mỗi lần phải là số nguyên theo đơn vị tính (ví dụ: 1 hoặc 1 viên).',
+    // Viên/Gói/Ống: lieu chi la so (khong kem don vi); SL tu tinh lam tron len
+    DOSE_INVALID: 'Liều mỗi lần phải là số lớn hơn 0, tối đa 2 chữ số thập phân (ví dụ: 1; 0,5 hoặc 1/2), không ghi đơn vị.',
     // BR-107: cach dung 2-255 ky tu
     USAGE_SHORT: 'Cách dùng phải có từ 2 đến 255 ký tự.',
     TIMES: `Số lần mỗi ngày từ 1 đến ${LIMITS.timesPerDay}.`,
@@ -79,30 +79,51 @@ export function samePrescription(left, right) {
     return JSON.stringify(strip(left)) === JSON.stringify(strip(right));
 }
 
-/**
- * BR-59-04: the quantity to buy, dose × times a day × days, suggested only when the dose is a whole number of the
- * line's dispensing unit ("1 viên" for Viên, or a bare "2") and the result fits the limit. A dose in another unit
- * ("500 mg", "5 ml") or a split dose ("½ viên", "0,5 viên") gives null and the Doctor enters the quantity.
- */
-// so luong moi lan dung (so nguyen theo don vi tinh) hoac null neu lieu khong phai dang do
-export function doseCount(line) {
-    const match = /^\s*(\d+)\s*(.*?)\s*$/u.exec(String(line.dosePerTime));
-    if (!match) return null;
-    const unit = String(line.unit ?? '').trim().toLocaleLowerCase('vi');
-    const doseUnit = match[2].toLocaleLowerCase('vi');
-    if (doseUnit !== '' && doseUnit !== unit) return null;
-    const dose = Number(match[1]);
-    return dose > 0 ? dose : null;
+// Don vi dung nguyen 1 don vi moi lan nen SL tu tinh duoc; don vi khac (Tuýp, Lọ, Chai...) bac si tu nhap SL (giong backend)
+const COUNTED_UNITS = ['viên', 'gói', 'ống'];
+
+export function isCountedUnit(line) {
+    return COUNTED_UNITS.includes(String(line.unit ?? '').normalize('NFC').trim().toLocaleLowerCase('vi'));
 }
 
+// so luong moi lan dung: so > 0, toi da 2 chu so thap phan ("0,5", "1.5") hoac phan so ("1/2"); khong kem don vi
+export function doseValue(line) {
+    const text = String(line.dosePerTime ?? '').trim();
+    let value = null;
+    const decimal = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(text);
+    if (decimal) {
+        value = Number(`${decimal[1]}.${decimal[2] ?? '0'}`);
+    } else {
+        const fraction = /^(\d{1,6})\s*\/\s*(\d{1,6})$/.exec(text);
+        if (fraction && Number(fraction[2]) > 0) value = Number(fraction[1]) / Number(fraction[2]);
+    }
+    return value > 0 ? value : null;
+}
+
+// SL = lieu x lan/ngay x so ngay, lam tron LEN thanh so nguyen (0,5 x 1 x 3 = 1,5 -> 2); toFixed bo sai so so thuc
 export function suggestedQuantity(line) {
-    const dose = doseCount(line);
+    if (!isCountedUnit(line)) return null;
+    const dose = doseValue(line);
     if (dose == null) return null;
     const times = Number(line.timesPerDay);
     const days = Number(line.days);
-    if (!(dose > 0) || !(times > 0) || !(days > 0)) return null;
-    const quantity = dose * times * days;
+    if (!(times > 0) || !(days > 0)) return null;
+    const quantity = Math.ceil(Number((dose * times * days).toFixed(6)));
     return quantity <= LIMITS.quantity ? quantity : null;
+}
+
+// Viên/Gói/Ống: lieu hien kem don vi tinh: "0,5" -> "0,5 viên"; don cu da ghi kem don vi ("1 viên") giu nguyen.
+// Don vi khac: giu nguyen chu bac si ghi ("2 nhát mỗi bên mũi").
+export function doseLabel(line) {
+    const dose = String(line.dosePerTime ?? '').trim();
+    const unit = String(line.unit ?? '').trim().toLocaleLowerCase('vi');
+    return isCountedUnit(line) && doseValue(line) != null ? `${dose} ${unit}` : dose;
+}
+
+// SL gui di: so dang hien o o SL (Viên/Gói/Ống tinh san, bac si co the sua; don vi khac bac si nhap)
+function lineQuantity(line) {
+    const text = String(line.quantity ?? '').trim();
+    return text ? Number(text) : null;
 }
 
 const wholeBetween = (value, min, max) => /^\d+$/.test(String(value).trim()) && Number(value) >= min && Number(value) <= max;
@@ -116,16 +137,20 @@ export function validatePrescription(form, longTermAllowed) {
         const dose = line.dosePerTime.trim();
         if (!dose) errors[key('dosePerTime')] = MSG.required(LABELS.dosePerTime);
         else if (dose.length > LIMITS.dose) errors[key('dosePerTime')] = MSG.tooLong(LIMITS.dose);
-        else if (doseCount(line) == null) errors[key('dosePerTime')] = MSG.DOSE_WHOLE;
+        else if (isCountedUnit(line) && doseValue(line) == null) errors[key('dosePerTime')] = MSG.DOSE_INVALID;
         if (!String(line.timesPerDay).trim()) errors[key('timesPerDay')] = MSG.required(LABELS.timesPerDay);
         else if (!wholeBetween(line.timesPerDay, 1, LIMITS.timesPerDay)) errors[key('timesPerDay')] = MSG.TIMES;
         if (!String(line.days).trim()) errors[key('days')] = MSG.required(LABELS.days);
         else if (!wholeBetween(line.days, 1, LIMITS.days)) errors[key('days')] = MSG.DAYS;
         else if (Number(line.days) > LIMITS.daysWithoutLongTerm && !longTermAllowed) errors[key('days')] = MSG.LONG_TERM;
-        // SL tu tinh: chi bao loi khi lieu, lan/ngay, so ngay deu hop le ma tich vuot 9.999
+        // Viên/Gói/Ống: SL dien san tu lieu, de trong khi tich vuot 9.999 thi bao vuot gioi han thay vi bat buoc
         const timesValid = wholeBetween(line.timesPerDay, 1, LIMITS.timesPerDay);
         const daysValid = wholeBetween(line.days, 1, LIMITS.days);
-        if (doseCount(line) != null && timesValid && daysValid && suggestedQuantity(line) == null) {
+        const overLimit = isCountedUnit(line) && doseValue(line) != null && timesValid && daysValid
+            && suggestedQuantity(line) == null;
+        if (!String(line.quantity).trim()) {
+            errors[key('quantity')] = overLimit ? MSG.QUANTITY : MSG.required(LABELS.quantity);
+        } else if (!wholeBetween(line.quantity, 1, LIMITS.quantity)) {
             errors[key('quantity')] = MSG.QUANTITY;
         }
         const usage = line.usage.trim();
@@ -143,7 +168,7 @@ export function toPayload(form, version) {
     return {
         lines: form.lines.map((line) => ({
             medicineId: line.medicineId,
-            quantity: suggestedQuantity(line),
+            quantity: lineQuantity(line),
             dosePerTime: line.dosePerTime.trim(),
             timesPerDay: Number(line.timesPerDay),
             days: Number(line.days),
@@ -175,7 +200,7 @@ export function prescriptionError(error) {
             if (details.reason === 'TOO_LONG') message = MSG.tooLong(details.field === 'usage' ? LIMITS.usage
                 : details.field === 'dosePerTime' ? LIMITS.dose : LIMITS.notes);
             if (details.reason === 'DUPLICATE') message = MSG.DUPLICATE;
-            if (details.reason === 'NOT_WHOLE') message = MSG.DOSE_WHOLE;
+            if (details.reason === 'INVALID' && details.field === 'dosePerTime') message = MSG.DOSE_INVALID;
             if (details.reason === 'TOO_SHORT' && details.field === 'usage') message = MSG.USAGE_SHORT;
             return { fields: { [lineKey(details.field)]: message }, message: MSG.CHECK_FIELDS };
         }
@@ -223,7 +248,6 @@ export const SUBMIT_MSG = {
     NO_ANSWER: 'Không thể kết nối với Hệ thống đơn thuốc quốc gia. Vui lòng thử lại.', // MSG86
     CHILD_DATA: (item) => `Trẻ dưới 72 tháng tuổi cần có ${item} trước khi gửi đơn thuốc.`, // MSG107
     NOT_ADDED: 'Bác sĩ chưa được thêm vào cơ sở trên Hệ thống đơn thuốc quốc gia nên chưa gửi được đơn thuốc. Vui lòng liên hệ quản trị viên.',
-    SIGN_IN_HINT: 'Nhập mật khẩu liên thông đơn thuốc do Hệ thống đơn thuốc quốc gia cấp cho bạn. Mật khẩu chỉ dùng để đăng nhập, hệ thống không lưu lại.',
     SIGN_IN_REQUIRED: 'Phiên liên thông đơn thuốc đã hết hạn hoặc chưa có. Vui lòng nhập mật khẩu liên thông đơn thuốc.',
     SIGN_IN_FAILED: (reason) => `Hệ thống đơn thuốc quốc gia từ chối đăng nhập${reason ? `: ${reason}` : '.'}`,
     ADDRESS_TOO_LONG: 'Địa chỉ của người bệnh dài quá 500 ký tự nên không gửi được. Vui lòng nhờ lễ tân rút gọn địa chỉ.',

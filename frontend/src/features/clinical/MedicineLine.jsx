@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
-import { LIMITS, MSG, suggestedQuantity } from './usePrescriptionForm';
+import { Trash2 } from 'lucide-react';
+import { LIMITS, MSG, isCountedUnit, suggestedQuantity } from './usePrescriptionForm';
 
 export function FieldError({ children }) {
     if (!children) return null;
@@ -39,6 +39,13 @@ function CellInput({
     );
 }
 
+// Viên/Gói/Ống: chi ghi so; don vi khac: ghi ro luong dung
+function dosePlaceholder(line, counted) {
+    if (!counted) return 'VD: 2 nhát, 1 giọt,...';
+    const unit = String(line.unit ?? '').trim().toLocaleLowerCase('vi');
+    return `Số ${unit}, VD: ${unit === 'viên' ? '0,5' : '1'}`;
+}
+
 const LINE_FIELDS = [
     ['medicine', 'Thuốc'], ['dosePerTime', 'Liều mỗi lần'], ['timesPerDay', 'Số lần/ngày'], ['days', 'Số ngày'],
     ['quantity', 'Số lượng'], ['usage', 'Cách dùng'],
@@ -48,14 +55,18 @@ const LINE_FIELDS = [
  * One medicine of the prescription (BR-59-04) as one grid row, like a hospital prescription grid; the catalog
  * columns are read-only. Errors and the more-than-30-days notice go in a row below, so the columns stay narrow.
  */
-export function MedicineLine({ line, index, count, errors, disabled, longTermAllowed, onChange, onMove, onRemove }) {
+export function MedicineLine({ line, index, errors, disabled, longTermAllowed, onChange, onRemove }) {
     const messagesId = useId();
     const key = (field) => `lines.${index}.${field}`;
+    const counted = isCountedUnit(line);
     const update = (field) => (value) => {
         const next = { ...line, [field]: value };
-        // SL chi doc: luon = lieu x lan/ngay x so ngay (giong backend)
-        const suggested = suggestedQuantity(next);
-        next.quantity = suggested == null ? '' : String(suggested);
+        // Viên/Gói/Ống: doi lieu, lan/ngay, so ngay thi tinh lai SL = lieu x lan/ngay x so ngay; bac si van sua lai
+        // duoc o SL. Don vi khac bac si tu nhap.
+        if (counted && ['dosePerTime', 'timesPerDay', 'days'].includes(field)) {
+            const suggested = suggestedQuantity(next);
+            next.quantity = suggested == null ? '' : String(suggested);
+        }
         onChange(next);
     };
     const label = (field) => `${field} – ${line.name}`;
@@ -91,25 +102,17 @@ export function MedicineLine({ line, index, count, errors, disabled, longTermAll
                 <td className={cellClass}>{[line.activeIngredient, line.strength].filter(Boolean).join(' ')}</td>
                 <td className={`${cellClass} text-center`}>{line.unit}</td>
                 <td className={cellClass}>{line.route}</td>
-                <td className={cellClass}>{input('dosePerTime', { name: 'Liều mỗi lần', placeholder: '1 viên' })}</td>
+                <td className={cellClass}>{input('dosePerTime', { name: 'Liều mỗi lần', placeholder: dosePlaceholder(line, counted) })}</td>
                 <td className={cellClass}>{input('timesPerDay', { name: 'Số lần/ngày', type: 'number', align: 'right' })}</td>
                 <td className={cellClass}>{input('days', { name: 'Số ngày', type: 'number', align: 'right' })}</td>
-                <td className={cellClass}>{input('quantity', { name: 'Số lượng', align: 'right', readOnly: true })}</td>
+                <td className={cellClass}>{input('quantity', { name: 'Số lượng', type: 'number', align: 'right' })}</td>
                 <td className={cellClass}>{input('usage', { name: 'Cách dùng', placeholder: 'Uống sau ăn sáng, tối' })}</td>
                 <td className={cellClass}>{input('note', { name: 'Ghi chú' })}</td>
                 <td className={`${cellClass} whitespace-nowrap text-center`}>
                     {!disabled && (
-                        <span className="inline-flex items-center gap-0.5">
-                            <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Đưa ${line.name} lên`} className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
-                                <ArrowUp aria-hidden="true" className="h-4 w-4" />
-                            </button>
-                            <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={`Đưa ${line.name} xuống`} className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
-                                <ArrowDown aria-hidden="true" className="h-4 w-4" />
-                            </button>
-                            <button type="button" onClick={onRemove} aria-label={`Xóa ${line.name}`} className="rounded p-1 text-slate-600 hover:bg-rose-50 hover:text-rose-600">
-                                <Trash2 aria-hidden="true" className="h-4 w-4" />
-                            </button>
-                        </span>
+                        <button type="button" onClick={onRemove} aria-label={`Xóa ${line.name}`} className="rounded p-1 text-slate-600 hover:bg-rose-50 hover:text-rose-600">
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                        </button>
                     )}
                 </td>
             </tr>
