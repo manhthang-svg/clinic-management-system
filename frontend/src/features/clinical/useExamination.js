@@ -33,7 +33,7 @@ export const HISTORY_TYPE_LABELS = {
 // The UC cites MSG48 for "outside the assigned room/shift", but the catalogue's MSG48 is an
 // administrator message, so the wording here is also an ASSUMPTION.
 export const MSG = {
-    required: (field) => `Trường ${field} là bắt buộc.`, // MSG02
+    required: (field) => `${field} là bắt buộc.`, // MSG02
     tooLong: (max) => `Vượt quá độ dài tối đa ${max.toLocaleString('vi-VN')} ký tự.`, // MSG08
     lengthBetween: (field, min, max) => `${field} phải có từ ${min} đến ${max.toLocaleString('vi-VN')} ký tự.`,
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.', // MSG12
@@ -41,7 +41,7 @@ export const MSG = {
     OUTSIDE_ROOM_OR_SHIFT: 'Bạn không được phân công phòng khám này hoặc đang ngoài ca trực.', // MSG48 (UC-47)
     UNSAVED_CHANGES: 'Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi này sẽ bị mất.', // MSG38
     RECORD_CLOSED: 'Hồ sơ bệnh án đã đóng hoặc bị khóa, không thể chỉnh sửa.', // MSG68
-    SYSTEM_ERROR: 'Không thể kết nối hoặc hệ thống đang gặp sự cố. Vui lòng tải lại và thử lại.', // MSG80
+    SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.', // MSG80
     VITALS_REQUIRED: 'Cần nhập ít nhất một chỉ số sinh hiệu hợp lệ.', // MSG96
     vitalOutOfRange: ([label, unit, min, max]) =>
         `${label} phải trong khoảng ${min.toLocaleString('vi-VN')}–${max.toLocaleString('vi-VN')} ${unit}.`, // MSG97
