@@ -88,7 +88,7 @@ describe('PrescriptionPanel (UC-59)', () => {
 
         await addAmoxicillin(user);
         await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
-        expect(screen.getByText('Trường Cách dùng là bắt buộc.')).toBeInTheDocument();
+        expect(screen.getByText('Cách dùng là bắt buộc.')).toBeInTheDocument();
         expect(client.savePrescription).not.toHaveBeenCalled();
 
         // BR-107: cach dung tu 2 ky tu

@@ -24,7 +24,7 @@ export const FOLLOW_UP_MSG = {
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.', // MSG13
     CONCURRENT_MODIFICATION: 'Lịch hẹn vừa được cập nhật ở nơi khác. Vui lòng tải lại và thử lại.',
     SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', // MSG12
-    SYSTEM_ERROR: 'Không thể kết nối hoặc hệ thống đang gặp sự cố. Vui lòng tải lại và thử lại.', // MSG80
+    SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.', // MSG80
     // UC-75 (ASSUMPTION): the reminder email is sent automatically, once, before the follow-up date.
     REMINDER_PLANNED: (days) => `Hệ thống sẽ tự động gửi email nhắc lịch cho bệnh nhân trước ngày tái khám ${days} ngày.`,
     REMINDER_SENT: (time) => `Đã gửi email nhắc lịch tái khám cho bệnh nhân lúc ${time}.`,

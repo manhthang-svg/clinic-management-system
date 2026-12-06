@@ -9,7 +9,7 @@ export const LIMITS = {
 
 // Message texts of docs/uc-59-e-prescription.md; MSG106-MSG119 are ASSUMPTION wording there.
 export const MSG = {
-    required: (field) => `Trường ${field} là bắt buộc.`, // MSG02
+    required: (field) => `${field} là bắt buộc.`, // MSG02
     tooLong: (max) => `Vượt quá độ dài tối đa ${max.toLocaleString('vi-VN')} ký tự.`, // MSG08
     SAVED: 'Đơn thuốc cập nhật thành công.', // MSG03
     NO_LINE: 'Vui lòng thêm ít nhất một thuốc vào đơn.', // MSG02
@@ -41,7 +41,7 @@ export const MSG = {
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.', // MSG13
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.', // MSG12
     CONCURRENT_MODIFICATION: 'Đơn thuốc vừa được cập nhật. Vui lòng tải lại và thử lại.', // MSG75
-    SYSTEM_ERROR: 'Không thể kết nối hoặc hệ thống đang gặp sự cố. Vui lòng tải lại và thử lại.', // MSG80
+    SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.', // MSG80
     CHECK_FIELDS: 'Vui lòng kiểm tra các trường được đánh dấu.',
 };
 

@@ -12,7 +12,7 @@ export const EMPTY_CONCLUSION = {
 
 // MSG64, MSG65, MSG66 and MSG68 wording: ASSUMPTION where the catalogue has none.
 export const MSG = {
-    required: (field) => `Trường ${field} là bắt buộc.`, // MSG02
+    required: (field) => `${field} là bắt buộc.`, // MSG02
     SAVED: 'Kết luận khám cập nhật thành công.', // MSG03
     MAIN_REQUIRED: 'Kết luận phải có đúng một bệnh chính (ICD-10), không trùng với bệnh kèm theo.', // MSG64
     mainNotAllowed: (code) => `Mã ${code} không được dùng làm bệnh chính.`, // MSG65
@@ -29,7 +29,7 @@ export const MSG = {
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.', // MSG13
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.', // MSG12
     CONCURRENT_MODIFICATION: 'Kết luận vừa được cập nhật. Vui lòng tải lại và thử lại.', // MSG75
-    SYSTEM_ERROR: 'Không thể kết nối hoặc hệ thống đang gặp sự cố. Vui lòng tải lại và thử lại.', // MSG80
+    SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.', // MSG80
     CHECK_FIELDS: 'Vui lòng kiểm tra các trường được đánh dấu.',
     UNSAVED_CHANGES: 'Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi này sẽ bị mất.', // MSG38
 };
