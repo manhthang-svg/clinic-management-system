@@ -31,6 +31,8 @@ export const MSG = {
     NONE_SELECTED: 'Vui lòng chọn ít nhất một dịch vụ cận lâm sàng.',
     // EF-03: MSG75 ("Lượt khám") when the visit changed meanwhile, MSG68 when its medical record is closed.
     NOT_IN_EXAMINATION: 'Lượt khám vừa được cập nhật. Vui lòng tải lại và thử lại.',
+    // ASSUMPTION wording: da luu ket luan thi khong chi dinh them CLS (quyet dinh 06/12/2026).
+    AFTER_CONCLUSION: 'Đã lưu kết luận nên không thể chỉ định thêm cận lâm sàng.',
     RECORD_CLOSED: 'Hồ sơ bệnh án đã đóng và không thể chỉnh sửa.',
     // MSG48 (BR-19): outside the Doctor's shift no new order is created.
     OFF_DUTY: 'Bạn không có ca làm việc vào lúc này. Bạn chỉ xem được danh sách, không gọi được bệnh nhân mới.',
@@ -242,6 +244,7 @@ export function orderErrorMessage(error) {
         return Object.values(details).includes('REQUIRED') ? MSG.METAL_REQUIRED : MSG.SCREENING_INVALID;
     }
     if (code === 'VISIT_NOT_IN_EXAMINATION') return MSG.NOT_IN_EXAMINATION;
+    if (code === 'PARACLINICAL_ORDER_AFTER_CONCLUSION') return MSG.AFTER_CONCLUSION;
     if (code === 'MEDICAL_RECORD_CLOSED') return MSG.RECORD_CLOSED;
     if (code === 'DOCTOR_OFF_DUTY' || code === 'ROOM_ASSIGNMENT_REQUIRED') return MSG.OFF_DUTY;
     if (error?.status === 401) return MSG.SESSION_EXPIRED;

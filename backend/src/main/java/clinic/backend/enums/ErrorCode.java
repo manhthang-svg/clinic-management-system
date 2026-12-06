@@ -252,6 +252,8 @@ public enum ErrorCode {
     NATIONAL_PRESCRIPTION_REQUEST_REJECTED("NATIONAL_PRESCRIPTION_REQUEST_REJECTED",
             "The national prescription system refused the request.", HttpStatus.UNPROCESSABLE_ENTITY),
     SERVICE_INACTIVE("SERVICE_INACTIVE", "The medical service is no longer active.", HttpStatus.CONFLICT),
+    PARACLINICAL_ORDER_AFTER_CONCLUSION("PARACLINICAL_ORDER_AFTER_CONCLUSION",
+            "The conclusion of the visit is saved: no more paraclinical services can be ordered.", HttpStatus.CONFLICT),
     PAYMENT_NOT_FOUND("PAYMENT_NOT_FOUND", "The receipt does not exist.", HttpStatus.NOT_FOUND),
     PAYMENT_NOT_PAID("PAYMENT_NOT_PAID", "The receipt can be printed only after payment.", HttpStatus.CONFLICT),
     PAYMENT_NOT_PENDING("PAYMENT_NOT_PENDING", "The receipt is no longer pending.", HttpStatus.CONFLICT),
