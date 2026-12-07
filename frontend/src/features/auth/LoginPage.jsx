@@ -15,7 +15,7 @@ import { MonitorWave } from './MonitorWave';
  * `onLogin(username, password)` signs in; it may resolve to a `proceed` callback, which the page calls
  * once the success beat has played (the app keeps this screen up until then).
  */
-export function LoginPage({ onLogin }) {
+export function LoginPage({ onLogin, notice = '' }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -216,10 +216,10 @@ export function LoginPage({ onLogin }) {
                         </div>
                       </div>
 
-                      {error && (
+                      {(error || (notice && !success)) && (
                         <div className={`flex items-start gap-2.5 rounded-xl border-l-[3px] px-3.5 py-3 text-sm font-medium leading-snug ${theme.errorBox}`} role="alert">
                           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>
-                          <span>{error}</span>
+                          <span>{error || notice}</span>
                         </div>
                       )}
 

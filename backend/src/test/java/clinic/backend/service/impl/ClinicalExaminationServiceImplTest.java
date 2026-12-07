@@ -22,6 +22,7 @@ import clinic.backend.entity.Room;
 import clinic.backend.entity.StaffAccount;
 import clinic.backend.entity.StaffRoomAssignment;
 import clinic.backend.entity.Visit;
+import clinic.backend.entity.VitalSign;
 import clinic.backend.enums.ActivationStatus;
 import clinic.backend.enums.AuditLogAction;
 import clinic.backend.enums.ClinicalExaminationNextStep;
@@ -65,6 +66,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -389,5 +391,46 @@ class ClinicalExaminationServiceImplTest {
 
     private static StaffPrincipal principal() {
         return new StaffPrincipal(DOCTOR_ID, UUID.randomUUID());
+    }
+
+    @Test
+    void auditsThePreviousAndReplacementVitalSigns() {
+        stubEditableExamination();
+        MedicalRecord record = medicalRecordRepository.findByVisitId(VISIT_ID).orElseThrow();
+        VitalSign oldVital = new VitalSign(UUID.randomUUID(), NOW, record.getId(), true,
+                (short) 80, new java.math.BigDecimal("37.0"), (short) 18, (short) 120, (short) 80,
+                new java.math.BigDecimal("60"), new java.math.BigDecimal("165"), (short) 98, NOW, DOCTOR_ID);
+        when(vitalSignRepository.findByMedicalRecordIdAndIsInitialTrue(record.getId()))
+                .thenReturn(Optional.of(oldVital));
+        when(vitalSignRepository.save(any(VitalSign.class))).thenAnswer(call -> call.getArgument(0));
+        when(examinationRepository.saveAndFlush(any(ClinicalExamination.class)))
+                .thenAnswer(call -> call.getArgument(0));
+
+        service.save(principal(), VISIT_ID, new SaveClinicalExaminationRequest(
+                ClinicalExaminationSaveMode.DRAFT, null, "Đau đầu", null, null, null,
+                new VitalSignRequest((short) 90, new java.math.BigDecimal("37.5"), (short) 20,
+                        (short) 130, (short) 85, new java.math.BigDecimal("61"),
+                        new java.math.BigDecimal("166"), (short) 99, NOW),
+                null, null, null, null, null, null));
+
+        verify(auditLogService).recordEntityChange(eq(DOCTOR_ID), any(UUID.class), eq(AuditLogAction.UPDATE),
+                eq("clinical_examinations"),
+                argThat(values -> Short.valueOf((short) 80).equals(values.get("pulse"))
+                        && new java.math.BigDecimal("37.0").equals(values.get("temperature"))
+                        && Short.valueOf((short) 98).equals(values.get("spo2"))),
+                argThat(values -> Short.valueOf((short) 90).equals(values.get("pulse"))
+                        && new java.math.BigDecimal("37.5").equals(values.get("temperature"))
+                        && Short.valueOf((short) 99).equals(values.get("spo2"))), eq(NOW));
+    }
+
+    @Test
+    void returnsTheClosedRecordErrorBeforeOfferingTheClinicalScreen() {
+        Patient patient = stubEditableExamination();
+        // The closed-record guard rejects before patient details are read.
+        lenient().when(patientRepository.findById(patient.getId())).thenReturn(Optional.of(patient));
+        medicalRecordRepository.findByVisitId(VISIT_ID).orElseThrow().close(DOCTOR_ID, "LT-TEST", NOW);
+        assertThatThrownBy(() -> service.open(principal(), VISIT_ID))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.MEDICAL_RECORD_CLOSED));
     }
 }

@@ -111,6 +111,7 @@ export function App({
 
     return (
       <LoginPage
+        notice={session.reason === 'expired' ? 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.' : ''}
         onLogin={async (username, password) => {
           // Keep the login screen up after sign-in until it has played its success beat.
           setHoldingLogin(true);

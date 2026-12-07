@@ -54,7 +54,7 @@ export class SessionManager {
             })
             .catch((error) => {
                 if (error instanceof ApiError && error.status === 401) {
-                    this.clear();
+                    this.clear({ expired: this.state.status === 'authenticated' });
                     return false;
                 }
                 throw error;
@@ -75,10 +75,10 @@ export class SessionManager {
             this.clear();
         }
     }
-    clear() {
+    clear({ expired = false } = {}) {
         this.cancelTimer();
         this.accessToken = null;
-        this.setState({ status: 'anonymous' });
+        this.setState(expired ? { status: 'anonymous', reason: 'expired' } : { status: 'anonymous' });
     }
     accept(session) {
         this.accessToken = session.accessToken;

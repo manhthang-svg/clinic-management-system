@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../../apis/apiError';
 import { MSG, ORGAN_FIELDS, examinationErrorMessage, fieldErrorsFromApi, notesKey, validateExamination, validateHistory } from './useExamination';
 
 const blank = {
@@ -23,7 +24,7 @@ describe('validateExamination', () => {
     });
 
     it('requires the reason for visit (MSG02)', () => {
-        expect(validateExamination({ ...blank, reason: '  ' }, 'DRAFT').reason).toBe(MSG.required('Lý do khám'));
+        expect(validateExamination({ ...blank, reason: '  ' }, 'DRAFT').reason).toBe('Lý do khám / triệu chứng chính là bắt buộc.');
     });
 
     it('validates the combined organ examination when entered', () => {
@@ -67,6 +68,12 @@ describe('validateHistory', () => {
 });
 
 describe('examinationErrorMessage', () => {
+    it('distinguishes a network failure from a server error using the SRS messages', () => {
+        expect(examinationErrorMessage(new ApiError('Unable to reach the API.', { cause: new TypeError('Failed to fetch') })))
+            .toBe('Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+        expect(examinationErrorMessage(new ApiError('Server error', { status: 500 })))
+            .toBe('Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.');
+    });
     it('never shows the raw backend message', () => {
         const error = { status: 500, message: 'Internal failure', errorResponse: { code: 'UNKNOWN', message: 'raw' } };
         expect(examinationErrorMessage(error)).toBe(MSG.SYSTEM_ERROR);
@@ -97,11 +104,11 @@ describe('fieldErrorsFromApi', () => {
     });
 
     it('marks the diagnosis and ICD-10 fields for their business errors', () => {
-        expect(fieldErrorsFromApi({ errorResponse: { code: 'ICD10_INVALID' } })).toEqual({ icd10: MSG.ICD10_INVALID });
+        expect(fieldErrorsFromApi({ errorResponse: { code: 'ICD10_INVALID' } })).toEqual({ preliminaryDiagnosis: MSG.ICD10_INVALID });
         expect(fieldErrorsFromApi({ errorResponse: { code: 'ICD10_NOT_DETAILED' } }))
-            .toEqual({ icd10: MSG.ICD10_NOT_DETAILED });
+            .toEqual({ preliminaryDiagnosis: MSG.ICD10_NOT_DETAILED });
         expect(fieldErrorsFromApi({ errorResponse: { code: 'ICD10_SEX_MISMATCH' } }))
-            .toEqual({ icd10: MSG.ICD10_SEX_MISMATCH });
+            .toEqual({ preliminaryDiagnosis: MSG.ICD10_SEX_MISMATCH });
         expect(fieldErrorsFromApi({ errorResponse: { code: 'PRELIMINARY_DIAGNOSIS_REQUIRED' } }))
             .toEqual({ preliminaryDiagnosis: MSG.DIAGNOSIS_REQUIRED });
         expect(fieldErrorsFromApi({ errorResponse: { code: 'PRELIMINARY_DIAGNOSIS_NOT_ICD10' } }))

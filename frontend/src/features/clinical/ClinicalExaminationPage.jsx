@@ -356,8 +356,8 @@ export default function ClinicalExaminationPage() {
                 isOpen={Boolean(pendingLeave)}
                 title="Rời khỏi trang khám?"
                 description={MSG.UNSAVED_CHANGES}
-                confirmText="Rời đi"
-                cancelText="Ở lại"
+                confirmText="Loại bỏ"
+                cancelText="Tiếp tục chỉnh sửa"
                 variant="destructive"
                 onConfirm={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }}
                 onClose={() => setPendingLeave(null)}

@@ -33,6 +33,18 @@ function setup(api, lock) {
 }
 
 describe('SessionManager', () => {
+    it('preserves an expiry notice after an authenticated refresh fails, but clears it on logout', async () => {
+        const { manager } = setup({
+            login: vi.fn().mockResolvedValue(session()),
+            refresh: vi.fn().mockRejectedValue(new ApiError('Expired', { status: 401 })),
+        });
+        await manager.login('dr.an', 'secret-password');
+        expect(await manager.refresh()).toBe(false);
+        expect(manager.getAccessToken()).toBeNull();
+        expect(manager.getState()).toEqual({ status: 'anonymous', reason: 'expired' });
+        await manager.logout();
+        expect(manager.getState()).toEqual({ status: 'anonymous' });
+    });
     it('starts restoring then adopts the active session', async () => {
         const { manager } = setup({ refresh: vi.fn().mockResolvedValue(session()) });
         expect(manager.getState()).toEqual({ status: 'restoring' });

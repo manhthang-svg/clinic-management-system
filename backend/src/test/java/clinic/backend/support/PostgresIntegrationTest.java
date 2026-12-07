@@ -5,6 +5,7 @@ import java.util.Base64;
 
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -14,10 +15,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * Base for integration tests against a real PostgreSQL with Flyway migrations applied.
  *
  * <p>One container is shared by all test classes so cached Spring contexts stay valid. Tests are
- * skipped when Docker is unavailable. The JWT key is random per run and never committed.
+ * skipped when Docker is unavailable. The JWT key is random per run and never committed. The "test" profile
+ * keeps the local .env out (see application.yml).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class PostgresIntegrationTest {
 
