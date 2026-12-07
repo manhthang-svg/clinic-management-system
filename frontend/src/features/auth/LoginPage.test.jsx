@@ -5,6 +5,11 @@ import { ApiError } from '../../apis/apiError';
 import { LoginPage } from './LoginPage';
 
 describe('LoginPage', () => {
+    it('keeps the session expiry message visible on the login screen', () => {
+        render(<LoginPage onLogin={vi.fn()} notice="Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại." />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.');
+        expect(screen.getByLabelText('Tên đăng nhập')).toHaveValue('');
+    });
     it('submits the trimmed username and the password', async () => {
         const onLogin = vi.fn().mockResolvedValue(undefined);
         render(<LoginPage onLogin={onLogin}/>);

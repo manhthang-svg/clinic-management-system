@@ -248,7 +248,7 @@ export function useClinicalExamination() {
           setForm(savedValues);
           setSavedForm(savedValues);
           // MSG03 for an explicit save; opening the order or conclusion tab saves quietly, the tab shows it worked.
-          if (!nextStep) toast.success('Cập nhật hồ sơ khám lâm sàng thành công.');
+          if (!nextStep) toast.success('Hồ sơ khám lâm sàng cập nhật thành công.');
       } catch (error) {
           setFieldErrors(fieldErrorsFromApi(error));
           setPageError(examinationErrorMessage(error));

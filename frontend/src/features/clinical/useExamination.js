@@ -28,10 +28,7 @@ export const HISTORY_TYPE_LABELS = {
     DRUG_ALLERGY: 'Dị ứng thuốc',
 };
 
-// MSG68, MSG80, MSG96, MSG97 and MSG98 are not in the SRS message catalogue.
-// ASSUMPTION: their wording below follows the UC-47 exception flows.
-// The UC cites MSG48 for "outside the assigned room/shift", but the catalogue's MSG48 is an
-// administrator message, so the wording here is also an ASSUMPTION.
+// UC-47 and the SRS message catalogue: field names use the labels shown on this screen.
 export const MSG = {
     required: (field) => `${field} là bắt buộc.`, // MSG02
     tooLong: (max) => `Vượt quá độ dài tối đa ${max.toLocaleString('vi-VN')} ký tự.`, // MSG08
@@ -39,23 +36,24 @@ export const MSG = {
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.', // MSG12
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.', // MSG13
     OUTSIDE_ROOM_OR_SHIFT: 'Bạn không được phân công phòng khám này hoặc đang ngoài ca trực.', // MSG48 (UC-47)
-    UNSAVED_CHANGES: 'Bạn có thay đổi chưa lưu. Nếu rời khỏi trang, các thay đổi này sẽ bị mất.', // MSG38
-    RECORD_CLOSED: 'Hồ sơ bệnh án đã đóng hoặc bị khóa, không thể chỉnh sửa.', // MSG68
+    UNSAVED_CHANGES: 'Bạn có các thay đổi chưa được lưu. Bạn có muốn loại bỏ những thay đổi này không?', // MSG38
+    RECORD_CLOSED: 'Hồ sơ bệnh án đã đóng và không thể chỉnh sửa.', // MSG68
     SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.', // MSG80
+    NETWORK_ERROR: 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.', // MSG96
     VITALS_REQUIRED: 'Cần nhập ít nhất một chỉ số sinh hiệu hợp lệ.', // MSG96
     vitalOutOfRange: ([label, unit, min, max]) =>
         `${label} phải trong khoảng ${min.toLocaleString('vi-VN')}–${max.toLocaleString('vi-VN')} ${unit}.`, // MSG97
     DIASTOLIC_NOT_BELOW_SYSTOLIC: 'Huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu.', // MSG97
-    DIAGNOSIS_REQUIRED: 'Chẩn đoán ban đầu phải có từ 2 đến 1.000 ký tự trước khi tiếp tục.', // MSG98
+    DIAGNOSIS_REQUIRED: 'Chẩn đoán ban đầu (ICD-10) là bắt buộc.', // MSG02
     // ASSUMPTION wording: no catalogue message for a diagnosis outside ICD-10.
     DIAGNOSIS_NOT_ICD10: 'Chẩn đoán ban đầu phải là bệnh trong danh mục ICD-10. Vui lòng chọn mã từ danh sách.',
     ICD10_NOT_SELECTED: 'Chưa chọn mã ICD-10. Hãy chọn một bệnh trong danh sách gợi ý hoặc xóa chữ đang nhập.',
-    ICD10_INVALID: 'Mã ICD-10 không còn khả dụng. Vui lòng chọn mã khác hoặc để trống.',
-    ICD10_NOT_DETAILED: 'Mã ICD-10 này có mã chi tiết hơn. Vui lòng chọn mã chi tiết.', // TT 06/2026, cột 26
-    ICD10_SEX_MISMATCH: 'Mã ICD-10 này không áp dụng cho giới tính của người bệnh.', // TT 06/2026, cột 28-29
+    ICD10_INVALID: 'Mã ICD-10 đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.', // MSG40
+    ICD10_NOT_DETAILED: 'Mã ICD-10 đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.', // MSG40
+    ICD10_SEX_MISMATCH: 'Mã ICD-10 đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.', // MSG40
     NOT_IN_EXAMINATION: 'Lượt khám không còn ở trạng thái đang khám.',
     VISIT_NOT_FOUND: 'Không tìm thấy lượt khám.',
-    CONCURRENT_MODIFICATION: 'Hồ sơ vừa được cập nhật ở nơi khác. Vui lòng tải lại.',
+    CONCURRENT_MODIFICATION: 'Hồ sơ khám lâm sàng vừa được cập nhật. Vui lòng tải lại và thử lại.', // MSG75
     INVALID_DATA: 'Dữ liệu khám chưa hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.',
     CHECK_FIELDS: 'Vui lòng kiểm tra các trường được đánh dấu.',
     REFERRAL_DIAGNOSIS_REQUIRED: 'Chẩn đoán của nơi giới thiệu phải có từ 2 đến 1.000 ký tự.', // BR-129
@@ -89,6 +87,7 @@ export function examinationErrorMessage(error) {
     if (CODE_MESSAGES[code]) return CODE_MESSAGES[code];
     if (error?.status === 401) return MSG.SESSION_EXPIRED;
     if (error?.status === 403) return MSG.FORBIDDEN;
+    if (error?.name === 'ApiError' && error?.status == null) return MSG.NETWORK_ERROR;
     return MSG.SYSTEM_ERROR;
 }
 
@@ -105,7 +104,7 @@ export function fieldErrorsFromApi(error) {
     if (code === 'PRELIMINARY_DIAGNOSIS_NOT_ICD10') return { preliminaryDiagnosis: MSG.DIAGNOSIS_NOT_ICD10 };
     if (code === 'REFERRAL_DIAGNOSIS_REQUIRED') return { referralDiagnosis: MSG.REFERRAL_DIAGNOSIS_REQUIRED };
     if (code === 'ICD10_INVALID' || code === 'ICD10_NOT_DETAILED' || code === 'ICD10_SEX_MISMATCH') {
-        return { icd10: MSG[code] };
+        return { preliminaryDiagnosis: MSG[code] };
     }
     if (code === 'VITAL_SIGNS_REQUIRED') return { vitals: MSG.VITALS_REQUIRED };
     const details = error?.errorResponse?.details;
@@ -135,7 +134,7 @@ function checkLength(errors, key, value, label, min, max, required) {
  */
 export function validateExamination(form, mode, pendingIcdQuery = '') {
     const errors = {};
-    checkLength(errors, 'reason', form.reason, 'Lý do khám', 2, 1000, true);
+    checkLength(errors, 'reason', form.reason, 'Lý do khám / triệu chứng chính', 2, 1000, true);
     // BR-129: only a visit referred by a health facility carries the referral diagnosis.
     if (form.referralSource === REFERRAL_HEALTH_FACILITY) {
         checkLength(errors, 'referralDiagnosis', form.referralDiagnosis ?? '', 'Chẩn đoán của nơi giới thiệu',
