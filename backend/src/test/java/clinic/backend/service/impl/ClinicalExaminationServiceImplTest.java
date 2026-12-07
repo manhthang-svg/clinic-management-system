@@ -127,6 +127,32 @@ class ClinicalExaminationServiceImplTest {
     }
 
     @Test
+    void rejectsVitalSignsOutsideTheRicuRanges() {
+        stubEditableExamination();
+        java.util.List<VitalSignRequest> outOfRange = java.util.List.of(
+                new VitalSignRequest((short) 301, null, null, null, null, null, null, null, NOW),
+                new VitalSignRequest(null, new java.math.BigDecimal("42.1"), null, null, null, null, null, null, NOW),
+                new VitalSignRequest(null, new java.math.BigDecimal("31.9"), null, null, null, null, null, null, NOW),
+                new VitalSignRequest(null, null, (short) 121, null, null, null, null, null, NOW),
+                new VitalSignRequest(null, null, null, (short) 301, null, null, null, null, NOW),
+                new VitalSignRequest(null, null, null, null, (short) 201, null, null, null, NOW),
+                new VitalSignRequest(null, null, null, null, null, new java.math.BigDecimal("0.9"), null, null, NOW),
+                new VitalSignRequest(null, null, null, null, null, new java.math.BigDecimal("500.01"), null, null, NOW),
+                new VitalSignRequest(null, null, null, null, null, null, new java.math.BigDecimal("230.1"), null, NOW),
+                new VitalSignRequest(null, null, null, null, null, null, null, (short) 49, NOW));
+
+        for (VitalSignRequest vitals : outOfRange) {
+            SaveClinicalExaminationRequest request = new SaveClinicalExaminationRequest(
+                    ClinicalExaminationSaveMode.DRAFT, null, "Đau đầu", null, null, null, vitals,
+                    null, null, null, null, null, null);
+
+            assertThatThrownBy(() -> service.save(principal(), VISIT_ID, request))
+                    .isInstanceOfSatisfying(AppException.class,
+                            error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VITAL_SIGNS_INVALID));
+        }
+    }
+
+    @Test
     void rejectsAnOrganFindingShorterThanTwoCharacters() {
         stubEditableExamination();
         SaveClinicalExaminationRequest request = new SaveClinicalExaminationRequest(

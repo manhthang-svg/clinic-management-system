@@ -18,7 +18,12 @@ describe('validateExamination', () => {
     });
 
     it('rejects out-of-range values and diastolic not below systolic (MSG97)', () => {
-        expect(validateExamination({ ...blank, pulse: '300' }, 'DRAFT').pulse).toContain('Mạch phải trong khoảng');
+        expect(validateExamination({ ...blank, pulse: '301' }, 'DRAFT').pulse).toContain('Mạch phải trong khoảng');
+        expect(validateExamination({ ...blank, temperature: '42.1' }, 'DRAFT').temperature)
+            .toBe('Nhiệt độ phải trong khoảng 32–42 °C.');
+        expect(validateExamination({ ...blank, weight: '500.01' }, 'DRAFT').weight).toContain('Cân nặng');
+        const boundaries = validateExamination({ ...blank, pulse: '300', spo2: '50', height: '230' }, 'DRAFT');
+        ['pulse', 'spo2', 'height'].forEach((key) => expect(boundaries).not.toHaveProperty(key));
         expect(validateExamination({ ...blank, systolic: '120', diastolic: '120' }, 'DRAFT').diastolic)
             .toBe(MSG.DIASTOLIC_NOT_BELOW_SYSTOLIC);
     });

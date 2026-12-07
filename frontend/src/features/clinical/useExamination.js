@@ -11,15 +11,18 @@ export const notesKey = (key) => `${key}Notes`;
 // BR-94: nơi giới thiệu "Y tế" (TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13).
 export const REFERRAL_HEALTH_FACILITY = 'CO_SO_Y_TE';
 
-/** BR-98 ranges; label, unit, minimum, maximum. */
+/**
+ * Khoảng giá trị BR-98; nhãn, đơn vị, nhỏ nhất, lớn nhất.
+ * Nguồn: từ điển chỉ số của ricu (Bennett et al., GigaScience 2023, doi:10.1093/gigascience/giad041).
+ */
 export const VITAL_RULES = {
-    pulse: ['Mạch', 'lần/phút', 20, 250],
-    temperature: ['Nhiệt độ', '°C', 30, 45],
-    systolic: ['Huyết áp tâm thu', 'mmHg', 50, 300],
-    diastolic: ['Huyết áp tâm trương', 'mmHg', 20, 200],
-    respiratoryRate: ['Nhịp thở', 'lần/phút', 5, 80],
-    weight: ['Cân nặng', 'kg', 0.5, 300],
-    height: ['Chiều cao', 'cm', 30, 250],
+    pulse: ['Mạch', 'lần/phút', 0, 300],
+    temperature: ['Nhiệt độ', '°C', 32, 42],
+    systolic: ['Huyết áp tâm thu', 'mmHg', 0, 300],
+    diastolic: ['Huyết áp tâm trương', 'mmHg', 0, 200],
+    respiratoryRate: ['Nhịp thở', 'lần/phút', 0, 120],
+    weight: ['Cân nặng', 'kg', 1, 500],
+    height: ['Chiều cao', 'cm', 10, 230],
     spo2: ['SpO₂', '%', 50, 100],
 };
 
