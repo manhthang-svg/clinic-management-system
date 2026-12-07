@@ -85,6 +85,41 @@ export const PRIORITY_REASON_LABELS = {
   FRAIL_DISABLED: 'Người suy kiệt / khuyết tật',
 };
 
+/** Whole years from `birth` to `today`, both [year, month, day]. */
+function yearsBetween([by, bm, bd], [ty, tm, td]) {
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+/**
+ * Youngest and oldest age the patient can have on `today` (YYYY-MM-DD). The date of birth may hold only the year
+ * ("YYYY") or the month ("YYYY-MM"), so both ends are kept; null when it is missing or unreadable.
+ */
+function ageRange(dateOfBirth, today) {
+  const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(dateOfBirth ?? '');
+  const now = /^(\d{4})-(\d{2})-(\d{2})/.exec(today ?? '');
+  if (!match || !now) return null;
+  const [, y, m, d] = match.map(Number);
+  const current = now.slice(1).map(Number);
+  const earliest = [y, m || 1, d || 1];
+  const latest = [y, m || 12, d || new Date(y, m || 12, 0).getDate()];
+  return { min: yearsBetween(latest, current), max: yearsBetween(earliest, current) };
+}
+
+/**
+ * The priority reasons the Receptionist can pick for this patient: "Trẻ em dưới 06 tuổi" only under 6, "Phụ nữ có
+ * thai" only for a female patient, "Người từ đủ 75 tuổi trở lên" only from 75. A reason stays shown when the date of
+ * birth is missing or too coarse to rule it out. The backend still checks the request.
+ */
+export function priorityReasonOptions(patient, today) {
+  const age = ageRange(patient?.ngaysinh, today);
+  return PRIORITY_REASON_OPTIONS.filter(([value]) => {
+    if (value === 'CHILD_UNDER_6') return !age || age.min < 6;
+    if (value === 'PREGNANT') return Number(patient?.gioitinh) === 2;
+    if (value === 'AGED_75_PLUS') return !age || age.max >= 75;
+    return true;
+  });
+}
+
 // ASSUMPTION: intake-type codes sent as `lydotiepnhan`; the backend has no enum for them yet.
 export const INTAKE_TYPE_LABELS = {
   EXAMINATION: 'Khám bệnh',
