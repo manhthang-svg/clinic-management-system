@@ -84,7 +84,7 @@ function Info({ label, children }) {
 
 const SERVICES_MAX_AGE_MS = 60_000;
 
-/** UC-47 Perform Clinical Examination. */
+/** UC-47 Khám lâm sàng. */
 export default function ClinicalExaminationPage() {
     const {
       activeSection,
@@ -122,7 +122,7 @@ export default function ClinicalExaminationPage() {
       visitTypeLabel,
     } = useClinicalExamination();
 
-    // Luot kham vua luu ket luan o tab Ket luan (du lieu kham chua tai lai nen chua biet).
+    // Lượt khám vừa lưu kết luận ở tab Kết luận (dữ liệu khám chưa tải lại nên chưa biết).
     const [concludedVisitId, setConcludedVisitId] = useState(null);
 
     if (loading) {
@@ -151,21 +151,21 @@ export default function ClinicalExaminationPage() {
         );
     }
 
-    // The examination is edited only while the patient is in the room; waiting for paraclinical services or back
-    // for the conclusion, the Doctor reviews it.
+    // Chỉ sửa được phiếu khám khi bệnh nhân đang ở trong phòng; khi đang chờ cận lâm sàng hoặc quay lại
+    // để kết luận thì bác sĩ chỉ xem lại.
     const waitingParaclinical = visit.status === 'WAITING_PARACLINICAL';
     const waitingConclusion = visit.status === 'WAITING_CONCLUSION';
     const readOnly = visit.status !== 'IN_EXAMINATION';
-    // UC-56: nothing waits for paraclinical services (BR-30, BR-41).
+    // UC-56: không còn dịch vụ cận lâm sàng nào đang chờ (BR-30, BR-41).
     const concludable = visit.status === 'IN_EXAMINATION' || waitingConclusion;
     const transferable = clinicalData?.version === 0 && !loadError && !readOnly;
-    // Da luu ket luan thi khong chi dinh them CLS (quyet dinh 06/12/2026): backend bo PARACLINICAL khoi availableNextSteps.
+    // Đã lưu kết luận thì không chỉ định thêm CLS (quyết định 06/12/2026): backend bỏ PARACLINICAL khỏi availableNextSteps.
     const conclusionSaved = concludedVisitId === visit.id
         || (Array.isArray(clinicalData?.availableNextSteps) && !clinicalData.availableNextSteps.includes('PARACLINICAL'));
-    // UC-49 AF-04: more services can be ordered while the visit waits for the conclusion (BF-04), until it is saved.
+    // UC-49 AF-04: khi lượt khám chờ kết luận vẫn chỉ định thêm dịch vụ được (BF-04), cho đến khi lưu kết luận.
     const orderable = (visit.status === 'IN_EXAMINATION' || waitingConclusion) && !conclusionSaved;
-    // The transfer tab is open only while the visit can still be transferred (e.g. after a reload of its link).
-    // When no new order can be made, the order tab shows the ordered list.
+    // Tab chuyển phòng chỉ mở khi lượt khám còn chuyển được (ví dụ khi tải lại trang bằng link).
+    // Khi không chỉ định mới được nữa, tab chỉ định hiện danh sách đã chỉ định.
     let shownSection = activeSection;
     if (activeSection === 'transfer' && !transferable) shownSection = 'clinical';
     if (activeSection === 'paraclinical' && !orderable) shownSection = 'orders';
@@ -176,7 +176,7 @@ export default function ClinicalExaminationPage() {
             setActiveSection('conclusion');
             return;
         }
-        // UC-47 "Save and Continue": the examination must be valid; otherwise the errors show and the tab stays.
+        // UC-47 "Lưu và tiếp tục": phiếu khám phải hợp lệ; nếu không thì hiện lỗi và giữ nguyên tab.
         if (Object.keys(validateExamination(form, 'CONTINUE', icdQuery)).length) {
             save('CONTINUE', 'CONCLUSION');
             return;
@@ -191,36 +191,36 @@ export default function ClinicalExaminationPage() {
             return;
         }
         if (readOnly) {
-            // Waiting for the conclusion: the examination is no longer edited, so there is nothing to save first.
+            // Đang chờ kết luận: phiếu khám không sửa nữa nên không cần lưu trước.
             if (!servicesRequest || Date.now() - servicesRequest.at > SERVICES_MAX_AGE_MS) {
                 setServicesRequest(startServicesRequest());
             }
             setActiveSection('paraclinical');
             return;
         }
-        // AF-04: the examination must be valid (diagnosis required); otherwise the errors show and the tab stays.
+        // AF-04: phiếu khám phải hợp lệ (bắt buộc có chẩn đoán); nếu không thì hiện lỗi và giữ nguyên tab.
         if (Object.keys(validateExamination(form, 'CONTINUE', icdQuery)).length) {
             save('CONTINUE', 'PARACLINICAL');
             return;
         }
-        // The list was loaded when the page opened; load it again only if it is getting old.
+        // Danh sách đã tải khi mở trang; chỉ tải lại khi dữ liệu đã cũ.
         if (!servicesRequest || Date.now() - servicesRequest.at > SERVICES_MAX_AGE_MS) {
             setServicesRequest(startServicesRequest());
         }
-        // Open the order tab at once and save in the background; ordering waits for the save (see `blocked`).
+        // Mở tab chỉ định ngay và lưu ngầm; việc chỉ định phải chờ lưu xong (xem `blocked`).
         setActiveSection('paraclinical');
         save('CONTINUE', 'PARACLINICAL');
     };
     const tabs = [
         [Stethoscope, 'Khám lâm sàng', 'clinical', () => setActiveSection('clinical')],
         [ClipboardPlus, 'Chỉ định cận lâm sàng', 'paraclinical', conclusionSaved ? null : openParaclinical],
-        // The orders already made for the visit, with cancelling a refused service (BR-25, BR-41).
+        // Các chỉ định đã có của lượt khám, kèm hủy dịch vụ bệnh nhân từ chối (BR-25, BR-41).
         [ClipboardList, 'Danh sách đã chỉ định', 'orders', () => setActiveSection('orders')],
-        // UC-56 Conclude Examination, UC-59 Prescribe Medication, UC-61 Create Follow-up Appointment.
+        // UC-56 Kết luận khám, UC-59 Kê đơn thuốc, UC-61 Tạo lịch hẹn tái khám.
         [FileCheck2, 'Kết luận', 'conclusion', concludable ? openConclusion : null],
         [Pill, 'Kê đơn', 'prescription', concludable ? () => setActiveSection('prescription') : null],
         [CalendarDays, 'Hẹn tái khám', 'follow-up', concludable ? () => setActiveSection('follow-up') : null],
-        // UC-48: only before the examination is saved the first time (OQ-05, Q-33).
+        // UC-48: chỉ trước khi phiếu khám được lưu lần đầu (OQ-05, Q-33).
         [ArrowRightLeft, 'Chuyển phòng', 'transfer', transferable ? openTransfer : null],
     ];
 
@@ -294,7 +294,7 @@ export default function ClinicalExaminationPage() {
                 <ParaclinicalOrderList
                     visitId={visit.id}
                     onCancelled={(result) => {
-                        // BR-41: no service left to perform, so the visit now waits for the conclusion.
+                        // BR-41: không còn dịch vụ nào phải làm nên lượt khám chuyển sang chờ kết luận.
                         if (result?.visitStatus === 'WAITING_CONCLUSION') {
                             toast.success(cancelledMessage(result));
                             goToWaitingList();
@@ -302,12 +302,12 @@ export default function ClinicalExaminationPage() {
                     }}
                 />
             ) : shownSection === 'paraclinical' ? (
-                // UC-49: after the order the visit is Waiting for Paraclinical, so the examination closes (MSG67).
+                // UC-49: sau khi chỉ định, lượt khám chuyển sang Chờ cận lâm sàng nên phiếu khám đóng lại (MSG67).
                 <ParaclinicalOrderPanel visit={visit} initialServices={servicesRequest?.promise} blocked={saving} preliminaryDiagnosis={form.diagnoses.map((item) => item.name).join('; ')} onCancel={() => setActiveSection('clinical')} onCreated={(order) => { toast.success(createdMessage(order)); goToWaitingList(); }} />
             ) : <><div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
                 <fieldset disabled={readOnly} className="min-w-0 space-y-3">
                     {form.referralSource === REFERRAL_HEALTH_FACILITY && (
-                        // BR-129; TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13: entered at registration, editable here.
+                        // BR-129; TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13: nhập khi tiếp đón, sửa được ở đây.
                         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="mb-2 text-sm font-bold">Nơi giới thiệu: {REFERRAL_SOURCE_LABELS[form.referralSource]}</h2><Field label="Chẩn đoán của nơi giới thiệu *" value={form.referralDiagnosis} onChange={set('referralDiagnosis')} placeholder="Ghi theo giấy giới thiệu..." maxLength={1000} error={fieldErrors.referralDiagnosis} /></section>
                     )}
                     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="mb-2 text-sm font-bold">Lý do vào viện</h2><Field label="Lý do khám / triệu chứng chính *" value={form.reason} onChange={set('reason')} placeholder="Nhập lý do khám, triệu chứng chính..." maxLength={1000} error={fieldErrors.reason} /></section>

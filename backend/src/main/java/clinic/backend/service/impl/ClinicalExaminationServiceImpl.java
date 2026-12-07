@@ -371,15 +371,16 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
     }
 
     // UC-47 buoc 5 (EF-01): kiem tra sinh hieu (BR-98)
+    // Nguon khoang: ricu concept dictionary (Bennett et al., GigaScience 2023, doi:10.1093/gigascience/giad041)
     private static void validateVitalSigns(VitalSignRequest value) {
         if (value == null || !hasVitalValue(value)) throw new AppException(ErrorCode.VITAL_SIGNS_REQUIRED);
-        if (!between(value.pulse(), 20, 250)
-                || !between(value.temperature(), new BigDecimal("30.0"), new BigDecimal("45.0"))
-                || !between(value.respiratoryRate(), 5, 80)
-                || !between(value.systolicBloodPressure(), 50, 300)
-                || !between(value.diastolicBloodPressure(), 20, 200)
-                || !between(value.weight(), new BigDecimal("0.5"), new BigDecimal("300"))
-                || !between(value.height(), new BigDecimal("30"), new BigDecimal("250"))
+        if (!between(value.pulse(), 0, 300)
+                || !between(value.temperature(), new BigDecimal("32.0"), new BigDecimal("42.0"))
+                || !between(value.respiratoryRate(), 0, 120)
+                || !between(value.systolicBloodPressure(), 0, 300)
+                || !between(value.diastolicBloodPressure(), 0, 200)
+                || !between(value.weight(), new BigDecimal("1"), new BigDecimal("500"))
+                || !between(value.height(), new BigDecimal("10"), new BigDecimal("230"))
                 || !between(value.spo2(), 50, 100)
                 || (value.systolicBloodPressure() != null && value.diastolicBloodPressure() != null
                     && value.diastolicBloodPressure() >= value.systolicBloodPressure())) {

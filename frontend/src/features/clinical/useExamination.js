@@ -1,6 +1,6 @@
 import { MSG12, MSG80, MSG102, msg56 } from '../visits/useVisitForm';
 
-/** UC-47 Perform Clinical Examination: client-side checks and messages (feedback only; the backend decides). */
+/** UC-47 Khám lâm sàng: kiểm tra phía client và thông báo (chỉ để phản hồi nhanh; backend quyết định). */
 
 export const ORGAN_FIELDS = [
     ['organExam', 'Bộ phận'],
@@ -11,15 +11,18 @@ export const notesKey = (key) => `${key}Notes`;
 // BR-94: nơi giới thiệu "Y tế" (TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13).
 export const REFERRAL_HEALTH_FACILITY = 'CO_SO_Y_TE';
 
-/** BR-98 ranges; label, unit, minimum, maximum. */
+/**
+ * Khoảng giá trị BR-98; nhãn, đơn vị, nhỏ nhất, lớn nhất.
+ * Nguồn: từ điển chỉ số của ricu (Bennett et al., GigaScience 2023, doi:10.1093/gigascience/giad041).
+ */
 export const VITAL_RULES = {
-    pulse: ['Mạch', 'lần/phút', 20, 250],
-    temperature: ['Nhiệt độ', '°C', 30, 45],
-    systolic: ['Huyết áp tâm thu', 'mmHg', 50, 300],
-    diastolic: ['Huyết áp tâm trương', 'mmHg', 20, 200],
-    respiratoryRate: ['Nhịp thở', 'lần/phút', 5, 80],
-    weight: ['Cân nặng', 'kg', 0.5, 300],
-    height: ['Chiều cao', 'cm', 30, 250],
+    pulse: ['Mạch', 'lần/phút', 0, 300],
+    temperature: ['Nhiệt độ', '°C', 32, 42],
+    systolic: ['Huyết áp tâm thu', 'mmHg', 0, 300],
+    diastolic: ['Huyết áp tâm trương', 'mmHg', 0, 200],
+    respiratoryRate: ['Nhịp thở', 'lần/phút', 0, 120],
+    weight: ['Cân nặng', 'kg', 1, 500],
+    height: ['Chiều cao', 'cm', 10, 230],
     spo2: ['SpO₂', '%', 50, 100],
 };
 
@@ -28,7 +31,7 @@ export const HISTORY_TYPE_LABELS = {
     DRUG_ALLERGY: 'Dị ứng thuốc',
 };
 
-// UC-47 and the SRS message catalogue: field names use the labels shown on this screen.
+// UC-47 và danh mục thông báo trong SRS: tên trường dùng đúng nhãn hiển thị trên màn hình này.
 export const MSG = {
     required: (field) => `${field} là bắt buộc.`, // MSG02
     tooLong: (max) => `Vượt quá độ dài tối đa ${max.toLocaleString('vi-VN')} ký tự.`, // MSG08
@@ -45,7 +48,7 @@ export const MSG = {
         `${label} phải trong khoảng ${min.toLocaleString('vi-VN')}–${max.toLocaleString('vi-VN')} ${unit}.`, // MSG97
     DIASTOLIC_NOT_BELOW_SYSTOLIC: 'Huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu.', // MSG97
     DIAGNOSIS_REQUIRED: 'Chẩn đoán ban đầu (ICD-10) là bắt buộc.', // MSG02
-    // ASSUMPTION wording: no catalogue message for a diagnosis outside ICD-10.
+    // ASSUMPTION về câu chữ: danh mục chưa có thông báo cho chẩn đoán ngoài ICD-10.
     DIAGNOSIS_NOT_ICD10: 'Chẩn đoán ban đầu phải là bệnh trong danh mục ICD-10. Vui lòng chọn mã từ danh sách.',
     ICD10_NOT_SELECTED: 'Chưa chọn mã ICD-10. Hãy chọn một bệnh trong danh sách gợi ý hoặc xóa chữ đang nhập.',
     ICD10_INVALID: 'Mã ICD-10 đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.', // MSG40
@@ -81,7 +84,7 @@ const CODE_MESSAGES = {
     REQUEST_VALIDATION_FAILED: MSG.INVALID_DATA,
 };
 
-/** Page-level Vietnamese message for an API failure; never the raw backend message. */
+/** Thông báo cấp trang khi gọi API lỗi; không bao giờ hiện nguyên văn thông báo của backend. */
 export function examinationErrorMessage(error) {
     const code = error?.errorResponse?.code;
     if (CODE_MESSAGES[code]) return CODE_MESSAGES[code];
@@ -97,7 +100,7 @@ const API_FIELDS = {
     treatmentCarePerformed: 'treatment',
 };
 
-/** Field errors the backend reported, mapped to form keys; `sentOrgans` is the payload's organ-key order. */
+/** Lỗi từng trường do backend trả về, đổi sang khóa của form; `sentOrgans` là thứ tự khóa bộ phận trong payload. */
 export function fieldErrorsFromApi(error) {
     const code = error?.errorResponse?.code;
     if (code === 'PRELIMINARY_DIAGNOSIS_REQUIRED') return { preliminaryDiagnosis: MSG.DIAGNOSIS_REQUIRED };
@@ -129,13 +132,13 @@ function checkLength(errors, key, value, label, min, max, required) {
 }
 
 /**
- * Mirrors the backend rules for the chosen action (AF-01 draft vs. AF-04/AF-05 continue). `pendingIcdQuery` is the
- * text left in the ICD-10 search box: it is never saved, so any such text blocks saving until a code is picked.
+ * Kiểm tra giống backend theo thao tác đã chọn (AF-01 lưu nháp, AF-04/AF-05 tiếp tục). `pendingIcdQuery` là chữ
+ * còn trong ô tìm ICD-10: chữ này không được lưu, nên còn chữ thì chặn lưu cho đến khi chọn một mã.
  */
 export function validateExamination(form, mode, pendingIcdQuery = '') {
     const errors = {};
     checkLength(errors, 'reason', form.reason, 'Lý do khám / triệu chứng chính', 2, 1000, true);
-    // BR-129: only a visit referred by a health facility carries the referral diagnosis.
+    // BR-129: chỉ lượt khám do cơ sở y tế giới thiệu mới có chẩn đoán của nơi giới thiệu.
     if (form.referralSource === REFERRAL_HEALTH_FACILITY) {
         checkLength(errors, 'referralDiagnosis', form.referralDiagnosis ?? '', 'Chẩn đoán của nơi giới thiệu',
             2, 1000, true);
@@ -167,7 +170,7 @@ export function validateExamination(form, mode, pendingIcdQuery = '') {
     return errors;
 }
 
-/** UC-39 item edited during the examination. */
+/** UC-39 mục tiền sử được sửa trong lúc khám. */
 export function validateHistory(draft) {
     const errors = {};
     checkLength(errors, 'content', draft.content, 'Nội dung', 2, 2000, true);
@@ -175,7 +178,7 @@ export function validateHistory(draft) {
     return errors;
 }
 
-// UC-39: tien su benh chia 2 nhom Ban than / Gia dinh, moi dong la 1 muc
+// UC-39: tiền sử bệnh chia 2 nhóm Bản thân / Gia đình, mỗi dòng là 1 mục
 
 export const FAMILY_CATEGORY = 'FAMILY';
 export const DEFAULT_SELF_CATEGORY = 'OTHER';
@@ -199,7 +202,7 @@ export const MESSAGES = {
 
 const isFamily = (item) => item.category === FAMILY_CATEGORY;
 
-// tach tien su da luu thanh 2 nhom Ban than / Gia dinh
+// tách tiền sử đã lưu thành 2 nhóm Bản thân / Gia đình
 export function groupHistory(data) {
     const history = data?.history ?? [];
     return {
@@ -212,19 +215,19 @@ export function emptyDraft() {
     return { self: '', family: '' };
 }
 
-// tao ban nhap (2 o text) tu du lieu da luu
+// tạo bản nháp (2 ô text) từ dữ liệu đã lưu
 export function draftFrom(data) {
     if (!data) return emptyDraft();
     const { self, family } = groupHistory(data);
     return { self: self.join('\n'), family: family.join('\n') };
 }
 
-// tach text thanh tung dong, bo dong rong
+// tách text thành từng dòng, bỏ dòng rỗng
 function linesOf(text) {
     return text.split('\n').map((line) => line.trim()).filter(Boolean);
 }
 
-// kiem tra: moi dong toi da 255 ky tu, tong toi da 2000 ky tu
+// kiểm tra: mỗi dòng tối đa 255 ký tự, tổng tối đa 2000 ký tự
 export function validateDraft(draft) {
     const errors = {};
     const self = linesOf(draft.self);
@@ -236,8 +239,8 @@ export function validateDraft(draft) {
     return errors;
 }
 
-// tao request luu: dong cu giu nhom cu, dong moi vao nhom Khac
-// di ung khong sua o day nen gui lai nguyen nhu cu
+// tạo request lưu: dòng cũ giữ nhóm cũ, dòng mới vào nhóm Khác
+// dị ứng không sửa ở đây nên gửi lại nguyên như cũ
 export function toRequest(draft, data) {
     const stored = new Map((data?.history ?? []).filter((item) => !isFamily(item))
         .map((item) => [(item.content ?? '').trim(), item.category]));
@@ -256,12 +259,12 @@ export function toRequest(draft, data) {
     };
 }
 
-// ban nhap co bi sua khong
+// bản nháp có bị sửa không
 export function isSameDraft(left, right) {
     return JSON.stringify(left) === JSON.stringify(right);
 }
 
-// doi loi luu thanh thong bao tieng Viet
+// đổi lỗi lưu thành thông báo tiếng Việt
 export function saveErrorMessage(error) {
     const code = error?.errorResponse?.code;
     if (error?.status === 401) return MESSAGES.sessionExpired;
@@ -272,14 +275,14 @@ export function saveErrorMessage(error) {
     return MESSAGES.systemError;
 }
 
-// thong bao khi chi duoc xem (khong dang kham / benh an da dong)
+// thông báo khi chỉ được xem (không đang khám / bệnh án đã đóng)
 export function readOnlyMessage(reason) {
     if (reason === 'MEDICAL_RECORD_CLOSED') return MESSAGES.recordClosed;
     if (reason) return MESSAGES.readOnly;
     return '';
 }
 
-// UC-48 Transfer Patient to Another Room: validation and Vietnamese messages.
+// UC-48 Chuyển bệnh nhân sang phòng khác: kiểm tra dữ liệu và thông báo tiếng Việt.
 
 export const REASON_MIN = 5;
 export const REASON_MAX = 500;
@@ -296,7 +299,7 @@ export const TRANSFER_MESSAGES = {
     visitChanged: 'Lượt khám vừa được cập nhật. Vui lòng tải lại và thử lại.', // MSG75 ("Lượt khám")
     sessionExpired: MSG12,
     systemError: MSG80,
-    // ASSUMPTION wording: the Doctor confirms the room before the transfer is sent (no catalogue message).
+    // ASSUMPTION về câu chữ: bác sĩ xác nhận phòng trước khi gửi yêu cầu chuyển (danh mục chưa có thông báo).
     confirmTransfer: (patientName, roomLabel) =>
         `Chuyển bệnh nhân ${patientName} sang ${roomLabel}? Lượt khám sẽ trở về "Chờ khám" ở phòng mới với số thứ tự mới.`,
     unsavedChanges: 'Bạn có các thay đổi chưa được lưu. Bạn có muốn loại bỏ những thay đổi này không?', // MSG38
@@ -304,7 +307,7 @@ export const TRANSFER_MESSAGES = {
     loadRoomsError: MSG80,
 };
 
-/** Field errors before sending; the backend checks the same rules again (BR-97). */
+/** Lỗi từng trường trước khi gửi; backend kiểm tra lại đúng các quy tắc này (BR-97). */
 export function validateTransfer({ toRoomId, reason, notes }) {
     const errors = {};
     if (!toRoomId) errors.toRoomId = TRANSFER_MESSAGES.roomRequired;
@@ -316,9 +319,9 @@ export function validateTransfer({ toRoomId, reason, notes }) {
 }
 
 /**
- * Where an API failure is shown: `field` errors stay under the field, the rest is a page-level message.
- * `ends` means the visit can no longer be transferred from this screen; `reloadVisit` asks the page to reload the
- * visit details (EF-04). Never shows the raw backend message.
+ * Nơi hiện lỗi API: lỗi `field` nằm dưới trường, còn lại là thông báo cấp trang.
+ * `ends` nghĩa là lượt khám không chuyển được từ màn này nữa; `reloadVisit` yêu cầu trang tải lại
+ * thông tin lượt khám (EF-04). Không bao giờ hiện nguyên văn thông báo của backend.
  */
 export function transferError(error, roomName) {
     const code = error?.errorResponse?.code;
