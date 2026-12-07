@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router';
+import { ROUTES } from './routes';
 
 export default function HomeRedirect({ session }) {
     if (session.status === 'restoring') {
@@ -10,23 +11,23 @@ export default function HomeRedirect({ session }) {
     }
 
     if (session.account?.role === 'CASHIER') {
-        return <Navigate to="/cashier" replace />;
+        return <Navigate to={ROUTES.CASHIER.OVERVIEW} replace />;
     }
 
     if (session.account?.role === 'ADMIN') {
-        return <Navigate to="/admin/accounts" replace />;
+        return <Navigate to={ROUTES.ADMIN.DASHBOARD} replace />;
     }
 
     if (session.account?.role === 'RECEPTIONIST') {
-        return <Navigate to="/receptionist" replace />;
+        return <Navigate to={ROUTES.RECEPTIONIST.PATIENTS} replace />;
     }
 
     if (session.account?.role === 'DOCTOR') {
-        return <Navigate to="/doctor" replace />;
+        return <Navigate to={ROUTES.DOCTOR.OVERVIEW} replace />;
     }
 
     if (session.account?.role === 'TECHNICIAN') {
-        return <Navigate to="/technician" replace />;
+        return <Navigate to={ROUTES.TECHNICIAN.QUEUE} replace />;
     }
 
     return <p>Role không được hỗ trợ: {session.account?.role}</p>;

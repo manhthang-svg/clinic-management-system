@@ -59,6 +59,7 @@ export function AppRoutes({
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect session={session} />} />
+      <Route path={ROUTES.LOGIN} element={<HomeRedirect session={session} />} />
 
       {/* ADMIN */}
       <Route element={<ProtectRoute session={session} requiredRole="ADMIN" />}>
@@ -457,8 +458,8 @@ export function AppRoutes({
             />
           }
         >
-          <Route index element={<TechnicianDashboardPage key={session.account.id} currentUser={session.account} />} />
-          <Route path="dashboard" element={<TechnicianDashboardPage key={session.account.id} currentUser={session.account} />} />
+          <Route index element={<TechnicianDashboardPage key={session.account?.id} currentUser={session.account} />} />
+          <Route path="dashboard" element={<TechnicianDashboardPage key={session.account?.id} currentUser={session.account} />} />
           <Route path="queue" element={<TechnicianQueuePage />} />
           <Route path="results" element={<ParaclinicalResultListPage />} />
           <Route path="results/:orderId" element={<ParaclinicalResultPage />} />
