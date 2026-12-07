@@ -18,8 +18,8 @@ import { useDoctorWaitingList, canOpenExamination, formatDateTime } from './useD
 
 const PAGE_SIZES = [10, 20, 50];
 
-// "Danh sách bệnh nhân" merges the waiting, in-examination and waiting-for-paraclinical visits;
-// a visit leaves it once it is waiting for the conclusion.
+// "Danh sách bệnh nhân" gộp các lượt Chờ khám, Đang khám và Chờ cận lâm sàng;
+// lượt khám rời danh sách khi chuyển sang chờ kết luận.
 const TABS = [
     { id: 'patients', apiValue: 'PATIENT_LIST', countKeys: ['waitingCount', 'inExaminationCount', 'waitingParaclinicalCount'], label: 'Danh sách bệnh nhân' },
     { id: 'conclusion', apiValue: 'WAITING_CONCLUSION', countKeys: ['waitingConclusionCount'], label: 'Chờ kết luận' },
@@ -37,7 +37,7 @@ const TAB_HEADINGS = {
 
 
 
-// System messages of UC-43, word for word from the SRS message list.
+// Thông báo hệ thống của UC-43, chép nguyên văn từ danh sách thông báo trong SRS.
 const MSG01 = 'Không tìm thấy kết quả.';
 
 
@@ -49,7 +49,7 @@ const MSG92 = 'Chưa có dữ liệu để hiển thị.';
 
 
 
-// AF-01 shows MSG92 with this hint per tab; AF-03 (search or filter matches nothing) shows MSG01 with FILTER_HINT.
+// AF-01 hiện MSG92 kèm gợi ý theo từng tab; AF-03 (tìm kiếm hoặc bộ lọc không có kết quả) hiện MSG01 kèm FILTER_HINT.
 const EMPTY_HINT = {
     patients: 'Danh sách hiển thị lượt khám BHYT và lượt khám dịch vụ đã thanh toán.',
     conclusion: 'Bệnh nhân hoàn tất cận lâm sàng sẽ xuất hiện tại đây.',
@@ -136,7 +136,7 @@ function SelectFilter({ id, label, value, onChange, options }) {
     );
 }
 
-/** UC-42/UC-43 Doctor waiting list; UC-44 call the patient into the examination room. */
+/** UC-42/UC-43 Danh sách chờ khám của bác sĩ; UC-44 gọi bệnh nhân vào phòng khám. */
 export default function DoctorWaitingListPage({
     visitApi = defaultVisitApi,
     loadProfile = defaultProfileLoader,
@@ -291,7 +291,7 @@ export default function DoctorWaitingListPage({
                                         const isFirstPatient = visit.id === queueInfo?.nextWaitingVisitId;
                                         const callable = ['WAITING', 'WAITING_CONCLUSION'].includes(visit.status);
                                         const opensExamination = canOpenExamination(visit);
-                                        // BR-19, BR-20: after the shift the Doctor still calls back their own patient for the conclusion.
+                                        // BR-19, BR-20: hết ca, bác sĩ vẫn gọi lại bệnh nhân của mình để kết luận.
                                         const rowBlocked = actionsBlocked
                                             && !(visit.status === 'WAITING_CONCLUSION' && visit.assignedToMe);
                                         const blockedReason = rowBlocked ? 'Ngoài ca trực'
