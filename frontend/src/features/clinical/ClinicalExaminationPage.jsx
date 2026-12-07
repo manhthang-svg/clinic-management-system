@@ -170,6 +170,9 @@ export default function ClinicalExaminationPage() {
     if (activeSection === 'transfer' && !transferable) shownSection = 'clinical';
     if (activeSection === 'paraclinical' && !orderable) shownSection = 'orders';
     if ((activeSection === 'conclusion' || activeSection === 'prescription' || activeSection === 'follow-up') && !concludable) shownSection = 'clinical';
+    // Kê đơn và hẹn tái khám chỉ mở sau khi đã lưu kết luận.
+    if ((shownSection === 'prescription' || shownSection === 'follow-up') && !conclusionSaved) shownSection = 'conclusion';
+    const afterConclusion = concludable && conclusionSaved;
     const openConclusion = () => {
         if (shownSection === 'conclusion') return;
         if (readOnly) {
@@ -218,8 +221,8 @@ export default function ClinicalExaminationPage() {
         [ClipboardList, 'Danh sách đã chỉ định', 'orders', () => setActiveSection('orders')],
         // UC-56 Kết luận khám, UC-59 Kê đơn thuốc, UC-61 Tạo lịch hẹn tái khám.
         [FileCheck2, 'Kết luận', 'conclusion', concludable ? openConclusion : null],
-        [Pill, 'Kê đơn', 'prescription', concludable ? () => setActiveSection('prescription') : null],
-        [CalendarDays, 'Hẹn tái khám', 'follow-up', concludable ? () => setActiveSection('follow-up') : null],
+        [Pill, 'Kê đơn', 'prescription', afterConclusion ? () => setActiveSection('prescription') : null],
+        [CalendarDays, 'Hẹn tái khám', 'follow-up', afterConclusion ? () => setActiveSection('follow-up') : null],
         // UC-48: chỉ trước khi phiếu khám được lưu lần đầu (OQ-05, Q-33).
         [ArrowRightLeft, 'Chuyển phòng', 'transfer', transferable ? openTransfer : null],
     ];

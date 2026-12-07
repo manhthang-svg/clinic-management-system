@@ -243,8 +243,7 @@ export function ConclusionPanel({ visitId, api = defaultVisitApi, onSaved, onClo
         >
             <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 className="text-sm font-bold">Chẩn đoán sơ bộ (khám lâm sàng)</h2>
-                <p className="mt-2 text-xs text-slate-700">{data?.preliminaryDiagnosis || '—'}</p>
-                {data?.preliminaryDiagnoses?.length > 0 && (
+                {data?.preliminaryDiagnoses?.length > 0 ? (
                     <ul className="mt-2 flex flex-wrap gap-2">
                         {data.preliminaryDiagnoses.map((item) => (
                             <li key={item.code} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
@@ -252,7 +251,7 @@ export function ConclusionPanel({ visitId, api = defaultVisitApi, onSaved, onClo
                             </li>
                         ))}
                     </ul>
-                )}
+                ) : <p className="mt-2 text-xs text-slate-700">—</p>}
             </section>
 
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

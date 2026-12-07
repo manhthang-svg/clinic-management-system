@@ -29,6 +29,18 @@ function api(overrides = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('FollowUpPanel (UC-61 Hẹn tái khám)', () => {
+    it('shows the conclusion diagnoses at the top, the first one as the main disease', async () => {
+        render(<FollowUpPanel visitId="v1" api={api({
+            getFollowUp: vi.fn().mockResolvedValue({
+                ...empty, diagnoses: [...empty.diagnoses, { code: 'E11', name: 'Đái tháo đường type 2' }],
+            }),
+        })} />);
+
+        expect(await screen.findByRole('heading', { name: 'Chẩn đoán (theo kết luận)' })).toBeInTheDocument();
+        expect(screen.getByText(/bệnh chính/)).toHaveTextContent('I10');
+        expect(screen.getByText('E11').closest('li')).not.toHaveTextContent('bệnh chính');
+    });
+
     it('schedules the follow-up with its advice and shows the slip number (UC-61)', async () => {
         const user = userEvent.setup();
         const client = api();

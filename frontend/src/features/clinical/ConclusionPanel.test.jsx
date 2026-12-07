@@ -39,7 +39,8 @@ describe('ConclusionPanel (UC-56)', () => {
     it('shows the preliminary diagnosis for reference and the empty form', async () => {
         render(<ConclusionPanel visitId="v1" api={api()} />);
 
-        expect(await screen.findByText('Viêm họng')).toBeInTheDocument();
+        expect(await screen.findByText('J02.9')).toBeInTheDocument();
+        expect(screen.queryByText('Viêm họng')).not.toBeInTheDocument();
         expect(screen.getByText('J02.9')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Lưu kết luận' })).toBeEnabled();
         // CV 365 III.31.1: "Kết quả điều trị" is optional free text (V63).
@@ -53,7 +54,7 @@ describe('ConclusionPanel (UC-56)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<ConclusionPanel visitId="v1" api={client} />);
-        await screen.findByText('Viêm họng');
+        await screen.findByText('J02.9');
 
         await user.type(screen.getByLabelText(/^Bệnh chính/), 'J02');
         await user.click(await screen.findByRole('option', { name: /J02\.0/ }));
@@ -68,7 +69,7 @@ describe('ConclusionPanel (UC-56)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<ConclusionPanel visitId="v1" api={client} />);
-        await screen.findByText('Viêm họng');
+        await screen.findByText('J02.9');
 
         await user.click(screen.getByRole('button', { name: 'Lưu kết luận' }));
 
@@ -82,7 +83,7 @@ describe('ConclusionPanel (UC-56)', () => {
         const client = api();
         const onSaved = vi.fn();
         render(<ConclusionPanel visitId="v1" api={client} onSaved={onSaved} />);
-        await screen.findByText('Viêm họng');
+        await screen.findByText('J02.9');
 
         await fillRequired(user);
         await user.click(screen.getByRole('button', { name: 'Lưu kết luận' }));
@@ -107,7 +108,7 @@ describe('ConclusionPanel (UC-56)', () => {
                 .mockResolvedValueOnce(savedForm),
         });
         render(<ConclusionPanel visitId="v1" api={client} />);
-        await screen.findByText('Viêm họng');
+        await screen.findByText('J02.9');
         await fillRequired(user);
 
         await user.click(screen.getByRole('button', { name: 'Lưu kết luận' }));

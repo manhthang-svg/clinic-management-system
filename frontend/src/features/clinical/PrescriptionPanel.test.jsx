@@ -49,10 +49,12 @@ async function fillLine(user, { days = '7' } = {}) {
 }
 
 describe('PrescriptionPanel (UC-59)', () => {
-    it('shows the conclusion diagnoses and the drug allergies in red (BR-23)', async () => {
+    it('shows only the conclusion diagnoses, without allergies or follow-up date', async () => {
         render(<PrescriptionPanel visitId="v1" api={api()} />);
 
-        expect(await screen.findByText('Penicillin')).toBeInTheDocument();
+        expect(await screen.findByText(/bệnh chính/)).toBeInTheDocument();
+        expect(screen.queryByText('Penicillin')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Ngày tái khám/)).not.toBeInTheDocument();
         expect(screen.getByText(/bệnh chính/)).toHaveTextContent('J02.9');
         expect(screen.getByText('Chưa có thuốc nào trong đơn.')).toBeInTheDocument();
     });
@@ -61,7 +63,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
 
         await addAmoxicillin(user);
         await fillLine(user);
@@ -81,7 +83,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
 
         await user.click(screen.getByRole('button', { name: 'Lưu đơn thuốc' }));
         expect(screen.getByRole('alert')).toHaveTextContent(MSG.NO_LINE);
@@ -102,7 +104,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
         expect(screen.queryByText(MSG.LONG_TERM)).not.toBeInTheDocument();
 
@@ -119,7 +121,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api({ getPrescription: vi.fn().mockResolvedValue({ ...emptyPrescription, longTermAllowed: true }) });
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
 
         await fillLine(user, { days: '60' });
@@ -132,7 +134,7 @@ describe('PrescriptionPanel (UC-59)', () => {
     it('lists each medicine on one grid row with its catalog columns', async () => {
         const user = userEvent.setup();
         render(<PrescriptionPanel visitId="v1" api={api()} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
 
         const table = screen.getByRole('table', { name: 'Các thuốc trong đơn' });
@@ -148,7 +150,7 @@ describe('PrescriptionPanel (UC-59)', () => {
     it('removes a medicine with the delete button only, without move buttons', async () => {
         const user = userEvent.setup();
         render(<PrescriptionPanel visitId="v1" api={api()} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
 
         expect(screen.queryByRole('button', { name: 'Đưa Amoxicilin 500mg lên' })).not.toBeInTheDocument();
@@ -161,7 +163,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
         await fillLine(user);
 
@@ -177,7 +179,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         const user = userEvent.setup();
         const client = api();
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
         await fillLine(user);
         const dose = screen.getByLabelText(/^Liều mỗi lần/);
@@ -212,7 +214,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         };
         const client = api({ searchMedicines: vi.fn().mockResolvedValue([spray]) });
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await user.type(screen.getByLabelText('Thêm thuốc'), 'bena');
         await user.click(await screen.findByRole('option', { name: /Benasal/ }));
 
@@ -246,7 +248,7 @@ describe('PrescriptionPanel (UC-59)', () => {
             })),
         });
         render(<PrescriptionPanel visitId="v1" api={client} />);
-        await screen.findByText('Penicillin');
+        await screen.findByText(/bệnh chính/);
         await addAmoxicillin(user);
         await fillLine(user);
 
@@ -263,7 +265,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         expect(screen.queryByRole('button', { name: 'Lưu đơn thuốc' })).not.toBeInTheDocument();
     });
 
-    it('shows the child data with the missing items and the follow-up date (BR-59-07)', async () => {
+    it('shows the child data with the missing items (BR-59-07)', async () => {
         render(<PrescriptionPanel visitId="v1" api={api({
             getPrescription: vi.fn().mockResolvedValue({
                 ...emptyPrescription, followUpDate: '2026-11-10',
@@ -275,7 +277,7 @@ describe('PrescriptionPanel (UC-59)', () => {
         expect(child).toHaveTextContent('18 tháng');
         expect(child).toHaveTextContent('Trần Thị Mẹ');
         expect(child).toHaveTextContent(MSG.CHILD_DATA_MISSING('cân nặng'));
-        expect(screen.getByText('10/11/2026')).toBeInTheDocument();
+        expect(screen.queryByText('10/11/2026')).not.toBeInTheDocument();
     });
 
     it('asks to save the conclusion first and offers no editing until then', async () => {

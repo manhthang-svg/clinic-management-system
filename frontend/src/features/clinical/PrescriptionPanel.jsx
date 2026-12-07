@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { AlertTriangle, History, LoaderCircle, Lock, Pill, Save, Send, Trash2 } from 'lucide-react';
+import { History, LoaderCircle, Lock, Pill, Save, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import defaultVisitApi from '../visits/visitApi';
 import { BUTTON, formatDateTime } from './clinicalData';
@@ -31,13 +31,6 @@ function NoteField({ label, value, onChange, error, disabled }) {
             <FieldError>{error}</FieldError>
         </div>
     );
-}
-
-/** "2026-11-10" → "10/11/2026" without a time-zone shift. */
-function formatDate(value) {
-    if (!value) return '';
-    const [year, month, day] = String(value).split('-');
-    return `${day}/${month}/${year}`;
 }
 
 /** BR-59-07: a child under 72 months needs the age in months, weight and accompanying person; missing ones are marked. */
@@ -144,8 +137,7 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
         >
             <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 className="text-sm font-bold">Chẩn đoán (theo kết luận)</h2>
-                <p className="text-xs text-slate-700">{data?.diagnosis || '—'}</p>
-                {data?.diagnoses?.length > 0 && (
+                {data?.diagnoses?.length > 0 ? (
                     <ul className="flex flex-wrap gap-2">
                         {data.diagnoses.map((item, index) => (
                             <li key={item.code} className={`rounded-md border px-2 py-1 text-xs ${index === 0 ? 'border-teal-200 bg-teal-50 text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
@@ -153,21 +145,7 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                             </li>
                         ))}
                     </ul>
-                )}
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                    <span className="font-semibold text-slate-500">Dị ứng thuốc:</span>
-                    {data?.allergies?.length
-                        ? data.allergies.map((allergy) => (
-                            <span key={allergy} className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">
-                                <AlertTriangle aria-hidden="true" className="h-3 w-3" />{allergy}
-                            </span>
-                        ))
-                        : <span className="text-xs text-slate-500">Chưa ghi nhận dị ứng thuốc</span>}
-                </div>
-                <p className="text-xs">
-                    <span className="font-semibold text-slate-500">Ngày tái khám:</span>{' '}
-                    {data?.followUpDate ? formatDate(data.followUpDate) : <span className="text-slate-500">Chưa hẹn tái khám</span>}
-                </p>
+                ) : <p className="text-xs text-slate-700">—</p>}
             </section>
 
             {data?.child && <ChildData child={data.child} />}
