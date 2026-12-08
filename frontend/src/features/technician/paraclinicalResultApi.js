@@ -1,4 +1,4 @@
-// UC-67, UC-68: goi API ket qua CLS (cung ten ham voi resultMockApi); anh gui len backend luu Cloudinary
+// UC-67, UC-68: goi API ket qua CLS; anh gui len backend luu Cloudinary
 import { apiClient as defaultClient } from '../../apis/session';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -43,7 +43,6 @@ function toRequest(form) {
     description: form.description ?? null,
     sections: form.sections ?? null,
     readingDoctor: null,
-    instrumentId: form.instrumentId || null,
     // chu thich anh luu cung ban nhap / gui
     imageCaptions: form.files?.length
       ? Object.fromEntries(form.files.map((file) => [file.id, file.caption ?? '']))
@@ -82,9 +81,4 @@ export function createResultApi(client = defaultClient) {
 
 export const resultApi = createResultApi();
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// id that (UUID) thi goi API that; id demo thi dung API demo
-export function resultApiFor(orderId, demoApi) {
-  return UUID_PATTERN.test(orderId ?? '') ? resultApi : demoApi;
-}
+export default createResultApi;

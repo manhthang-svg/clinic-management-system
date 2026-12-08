@@ -2,10 +2,159 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { createMockResultApi, MOCK_RESULT_ORDERS, resultOrderFromListEntry, INITIAL_PARACLINICAL_RESULTS } from './technicianData';
 import { ParaclinicalResultPage } from './ParaclinicalResultPage';
 
-function renderPage(orderId, api = createMockResultApi({ latency: 0 })) {
+// du lieu mau cua test: cac phieu ket qua theo tung mau phieu (giong du lieu API tra ve)
+const TECH = { id: 'tech-1', name: 'KTV Nguyễn Minh Tuấn' };
+
+const patientA = {
+  code: 'BN-000101', name: 'Nguyễn Văn Bình', age: 45, gender: 'Nam', sex: 1,
+  address: 'Phường Mẫu, Tỉnh Mẫu', coverage: 'BHYT', insuranceNumber: 'DN4010000000001',
+  ethnicity: 'Kinh', phone: '0900000101',
+};
+const patientB = {
+  code: 'BN-000102', name: 'Trần Thị Hoa', age: 52, gender: 'Nữ', sex: 2,
+  address: 'Xã Mẫu, Tỉnh Mẫu', coverage: 'Dịch vụ', insuranceNumber: null,
+  ethnicity: 'Kinh', phone: '0900000102',
+};
+const patientC = {
+  code: 'BN-000103', name: 'Lê Minh Khang', age: 33, gender: 'Nam', sex: 1,
+  address: 'Phường Mẫu, Tỉnh Mẫu', coverage: 'BHYT', insuranceNumber: 'GD4010000000003',
+  ethnicity: 'Kinh', phone: '0900000103',
+};
+
+const common = {
+  orderingDoctor: 'BS Phạm Thanh Long',
+  orderingRoom: 'PK Nội 1',
+  department: 'Khoa Khám bệnh',
+  performingDepartment: 'CĐHA-TDCN',
+  priority: 'NORMAL',
+};
+
+const CBC = [
+  { code: 'WBC', name: 'WBC – Số lượng bạch cầu', unit: '10^9/L', ref: { type: 'RANGE', low: 4, high: 10 } },
+  { code: 'LYM#', name: 'Lymph# – Số lượng bạch cầu lympho', unit: '10^9/L', ref: { type: 'RANGE', low: 0.8, high: 4 } },
+  { code: 'MID#', name: 'Mid# – Số lượng bạch cầu mono', unit: '10^9/L', ref: { type: 'RANGE', low: 0.1, high: 1.2 } },
+  { code: 'GRAN#', name: 'Gran# – Số lượng bạch cầu hạt', unit: '10^9/L', ref: { type: 'RANGE', low: 2, high: 7 } },
+  { code: 'LYM%', name: 'Lymph% – Tỷ lệ bạch cầu lympho', unit: '%', ref: { type: 'RANGE', low: 18, high: 48 } },
+  { code: 'MID%', name: 'Mid% – Tỷ lệ bạch cầu mono', unit: '%', ref: { type: 'RANGE', low: 3, high: 9 } },
+  { code: 'GRAN%', name: 'Gran% – Tỷ lệ bạch cầu hạt', unit: '%', ref: { type: 'RANGE', low: 40, high: 75 } },
+  { code: 'HGB', name: 'HGB – Nồng độ huyết sắc tố', unit: 'g/L', ref: { type: 'RANGE', low: 130, high: 180 } },
+  { code: 'RBC', name: 'RBC – Số lượng hồng cầu', unit: '10^12/L', ref: { type: 'RANGE', low: 4.2, high: 5.8 } },
+  { code: 'HCT', name: 'HCT – Hematocrit', unit: '%', ref: { type: 'RANGE', low: 37, high: 50 } },
+  { code: 'MCV', name: 'MCV – Thể tích trung bình hồng cầu', unit: 'fL', ref: { type: 'RANGE', low: 82, high: 95 } },
+  { code: 'MCH', name: 'MCH – Lượng huyết sắc tố trung bình hồng cầu', unit: 'pg', ref: { type: 'RANGE', low: 27, high: 33 } },
+  { code: 'MCHC', name: 'MCHC – Nồng độ huyết sắc tố trung bình hồng cầu', unit: 'g/L', ref: { type: 'RANGE', low: 317, high: 356 } },
+  { code: 'PLT', name: 'PLT – Số lượng tiểu cầu', unit: '10^9/L', ref: { type: 'RANGE', low: 140, high: 400 } },
+].map((p) => ({ ...p, valueType: 'NUMERIC', group: 'Tổng phân tích tế bào máu ngoại vi' }));
+
+const ORDERS = [
+  {
+    ...common, id: 'cls-001', printForm: 'LAB', orderCode: 'CLS-2026-000101', kind: 'LAB', serviceCode: 'XN-HH-001',
+    serviceName: 'Tổng phân tích tế bào máu ngoại vi (bằng máy đếm tổng trở)', section: 'XÉT NGHIỆM HUYẾT HỌC',
+    patient: patientA, diagnosis: 'N20.2 – Sỏi thận kèm sỏi niệu quản', clinicalNote: 'Đau hông lưng trái 3 ngày.',
+    orderedAt: '2026-11-01T07:40:00Z', performedAt: '2026-11-01T07:55:00Z', status: 'PERFORMED',
+    performer: TECH, parameters: CBC, result: null,
+  },
+  {
+    ...common, id: 'cls-002', printForm: 'LAB', orderCode: 'CLS-2026-000102', kind: 'LAB', serviceCode: 'XN-SH-GLU',
+    serviceName: 'Định lượng Glucose [Máu]', section: 'XÉT NGHIỆM SINH HÓA',
+    patient: patientB, diagnosis: 'E11.9 – Bệnh đái tháo đường týp 2', clinicalNote: 'Theo dõi đường huyết định kỳ.',
+    orderedAt: '2026-11-01T07:10:00Z', performedAt: '2026-11-01T07:20:00Z', status: 'PERFORMED',
+    performer: TECH,
+    parameters: [{
+      code: 'GLU', name: 'Glucose', valueType: 'NUMERIC', unit: 'mmol/L', group: null,
+      ref: { type: 'RANGE', low: 3.9, high: 6.4 },
+    }],
+    result: null,
+  },
+  {
+    ...common, id: 'cls-004', printForm: 'ULTRASOUND', orderCode: 'CLS-2026-000104', kind: 'IMAGING', serviceCode: 'SA-OB',
+    serviceName: 'Siêu âm ổ bụng tổng quát', section: 'PHIẾU SIÊU ÂM',
+    patient: patientA, diagnosis: 'N20.2 – Sỏi thận kèm sỏi niệu quản', clinicalNote: 'Đau hông lưng trái 3 ngày.',
+    orderedAt: '2026-11-01T07:40:00Z', performedAt: '2026-11-01T08:20:00Z', status: 'PERFORMED',
+    performer: TECH, result: null,
+  },
+  {
+    ...common, id: 'cls-005', printForm: 'ENDOSCOPY', orderCode: 'CLS-2026-000105', kind: 'FUNCTIONAL', serviceCode: 'NS-DDTT',
+    serviceName: 'Nội soi thực quản – dạ dày – tá tràng', section: 'PHIẾU NỘI SOI', priority: 'EMERGENCY',
+    patient: patientB, diagnosis: 'R07.3 – Đau ngực khác', clinicalNote: 'Đau thượng vị, ợ chua.',
+    orderedAt: '2026-11-01T08:00:00Z', performedAt: '2026-11-01T08:40:00Z', status: 'PERFORMED',
+    performer: TECH,
+    result: {
+      status: 'DRAFT', technique: '', description: '', sections: { thucQuan: 'Có vết trợt dài < 5 mm trên đường Z.' },
+      conclusion: '', files: [], savedAt: '2026-11-01T08:45:00Z',
+    },
+  },
+  {
+    ...common, id: 'cls-006', printForm: 'CT', orderCode: 'CLS-2026-000106', kind: 'IMAGING', serviceCode: 'CT-OB',
+    serviceName: 'Chụp CT ổ bụng không tiêm thuốc cản quang', section: 'PHIẾU CHỤP CẮT LỚP VI TÍNH',
+    patient: patientC, diagnosis: 'N20.2 – Sỏi thận kèm sỏi niệu quản', clinicalNote: 'Siêu âm nghi sỏi niệu quản trái.',
+    orderedAt: '2026-11-01T08:30:00Z', performedAt: '2026-11-01T09:00:00Z', status: 'PERFORMED',
+    performer: TECH, result: null,
+  },
+  {
+    ...common, id: 'cls-007', printForm: 'ECG', symptoms: 'Đau tức ngực trái, hồi hộp.', orderCode: 'CLS-2026-000107', kind: 'FUNCTIONAL', serviceCode: 'DT',
+    serviceName: 'Điện tim thường', section: 'PHIẾU ĐIỆN TIM',
+    patient: patientA, diagnosis: 'R07.3 – Đau ngực khác', clinicalNote: 'Đau tức ngực trái.',
+    orderedAt: '2026-11-01T07:40:00Z', performedAt: '2026-11-01T09:10:00Z', status: 'PERFORMED',
+    performer: { id: 'tech-2', name: 'KTV Phạm Thu Hà' }, result: null,
+  },
+  {
+    ...common, id: 'cls-009', printForm: 'MRI', orderCode: 'CLS-2026-000109', kind: 'IMAGING', serviceCode: 'MRI-CSC',
+    serviceName: 'Chụp MRI cột sống cổ không tiêm thuốc đối quang từ', section: 'PHIẾU CHỤP CỘNG HƯỞNG TỪ',
+    patient: patientB, diagnosis: 'M47.8 – Thoái hóa cột sống cổ', clinicalNote: 'Đau vai gáy lan tay trái.',
+    screening: { metalImplant: 'Không', priorResults: 'X-quang cột sống cổ: thoái hóa C4–C6' },
+    orderedAt: '2026-11-01T09:00:00Z', performedAt: '2026-11-01T09:40:00Z', status: 'PERFORMED',
+    performer: TECH, result: null,
+  },
+  {
+    ...common, id: 'cls-008', printForm: 'XRAY', orderCode: 'CLS-2026-000108', kind: 'IMAGING', serviceCode: 'XQ-NT',
+    serviceName: 'Chụp X-quang ngực thẳng (số hóa 1 phim)', section: 'PHIẾU CHIẾU/CHỤP X-QUANG',
+    patient: patientC, diagnosis: 'J18.9 – Viêm phổi, không xác định', clinicalNote: 'Ho kéo dài 2 tuần.',
+    orderedAt: '2026-11-01T07:00:00Z', performedAt: '2026-11-01T07:15:00Z', status: 'COMPLETED',
+    performer: TECH,
+    result: {
+      status: 'SUBMITTED', technique: '',
+      description: '- Không thấy bất thường nhu mô phổi.\n- Không thấy tràn dịch, tràn khí màng phổi hai bên.\n- Hình tim và trung thất không thấy bất thường.',
+      conclusion: 'Hình ảnh tim phổi bình thường.', files: [],
+      savedAt: '2026-11-01T07:30:00Z', submittedAt: '2026-11-01T07:30:00Z',
+    },
+  },
+];
+
+// API gia bang vi.fn(): giu phieu trong 1 Map de luu nhap / gui xong doc lai duoc
+function fakeResultApi(orders = ORDERS) {
+  const store = new Map(orders.map((order) => [order.id, structuredClone(order)]));
+  const view = (order) => ({ ...structuredClone(order), isPerformer: order.performer?.id === TECH.id });
+  const find = (id) => {
+    const order = store.get(id);
+    if (!order) throw Object.assign(new Error('NOT_FOUND'), { code: 'NOT_FOUND' });
+    return order;
+  };
+  return {
+    get: vi.fn(async (id) => view(find(id))),
+    saveDraft: vi.fn(async (id, form) => {
+      const order = find(id);
+      order.result = { ...structuredClone(form), status: 'DRAFT', savedAt: new Date().toISOString() };
+      return view(order);
+    }),
+    submit: vi.fn(async (id, form) => {
+      const order = find(id);
+      const now = new Date().toISOString();
+      order.result = { ...structuredClone(form), status: 'SUBMITTED', savedAt: now, submittedAt: now };
+      order.status = 'COMPLETED';
+      return view(order);
+    }),
+    recordPrint: vi.fn(async (id) => {
+      const order = find(id);
+      order.printCount = (order.printCount ?? 0) + 1;
+      return view(order);
+    }),
+  };
+}
+
+function renderPage(orderId, api = fakeResultApi()) {
   render(
     <MemoryRouter initialEntries={[`/technician/results/${orderId}`]}>
       <Routes>
@@ -22,32 +171,12 @@ describe('ParaclinicalResultPage (UC-67, UC-68)', () => {
     const blankDraft = {
       status: 'DRAFT', savedAt: '2026-11-12T09:31:35Z', submittedAt: null, receivedAt: null, values: {},
       interpretations: {}, conclusion: null, technique: null, description: null, sections: null,
-      readingDoctor: null, instrumentId: null, instrumentName: null, files: [],
+      readingDoctor: null, files: [],
     };
-    const lab = MOCK_RESULT_ORDERS.find((entry) => entry.id === 'cls-002');
-    renderPage('cls-002', createMockResultApi({ orders: [{ ...lab, result: blankDraft }], latency: 0 }));
+    const lab = ORDERS.find((entry) => entry.id === 'cls-002');
+    renderPage('cls-002', fakeResultApi([{ ...lab, result: blankDraft }]));
 
     expect(await screen.findByRole('button', { name: 'Gửi kết quả' })).toBeInTheDocument();
-    expect(screen.getByText(/Lưu nháp lúc/)).toBeInTheDocument();
-  });
-
-  it.each(INITIAL_PARACLINICAL_RESULTS.map((entry) => [entry.id, entry.serviceName]))(
-    'opens the result form of list row %s (%s)',
-    async (orderId) => {
-      const orders = [...MOCK_RESULT_ORDERS, ...INITIAL_PARACLINICAL_RESULTS.map(resultOrderFromListEntry)];
-      renderPage(orderId, createMockResultApi({ orders, latency: 0 }));
-
-      expect(await screen.findByRole('button', { name: 'Gửi kết quả' })).toBeInTheDocument();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    },
-  );
-
-  it('shows the lab parameters of a biochemistry row from the list', async () => {
-    const orders = INITIAL_PARACLINICAL_RESULTS.map(resultOrderFromListEntry);
-    const lab = INITIAL_PARACLINICAL_RESULTS.find((entry) => entry.serviceCode === 'XN-01');
-    renderPage(lab.id, createMockResultApi({ orders, latency: 0 }));
-
-    expect(await screen.findByLabelText('HbA1c')).toBeInTheDocument();
     expect(screen.getByText(/Lưu nháp lúc/)).toBeInTheDocument();
   });
 
@@ -74,31 +203,31 @@ describe('ParaclinicalResultPage (UC-67, UC-68)', () => {
     expect((await api.get('cls-002')).result).toMatchObject({ status: 'SUBMITTED', values: { GLU: '11,4' } });
   });
 
-  it('sends the chosen instrument and hides image upload when the API cannot store images', async () => {
-    const demo = createMockResultApi({ latency: 0 });
-    const order = { ...(await demo.get('cls-004')), instruments: [{ id: 'm-1', code: 'SA-01', name: 'Máy siêu âm' }] };
+  it('hides image upload when the API cannot store images', async () => {
+    const demo = fakeResultApi();
+    const order = await demo.get('cls-004');
     const api = {
       supportsFiles: false,
       get: vi.fn().mockResolvedValue(order),
-      saveDraft: vi.fn().mockResolvedValue({ ...order, result: { status: 'DRAFT', savedAt: '2026-11-10T02:00:00Z', instrumentId: 'm-1' } }),
+      saveDraft: vi.fn().mockResolvedValue({ ...order, result: { status: 'DRAFT', savedAt: '2026-11-10T02:00:00Z' } }),
       submit: vi.fn(),
       recordPrint: vi.fn(),
     };
     renderPage('cls-004', api);
     const user = userEvent.setup();
 
-    await user.selectOptions(await screen.findByLabelText('Máy thực hiện'), 'm-1');
-    expect(screen.getByText('Chức năng tải ảnh kết quả chưa được hỗ trợ.')).toBeInTheDocument();
+    expect(await screen.findByText('Chức năng tải ảnh kết quả chưa được hỗ trợ.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Máy thực hiện')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
-    expect(api.saveDraft).toHaveBeenCalledWith('cls-004', expect.objectContaining({ instrumentId: 'm-1' }));
+    expect(api.saveDraft).toHaveBeenCalledWith('cls-004', expect.objectContaining({ description: '' }));
   });
 
   it.each([
     [{ clinic: null }, 'Chưa cấu hình thông tin phòng khám (UC-77) nên chưa in được phiếu kết quả.'],
     [{ isPerformer: false }, 'Chỉ người thực hiện dịch vụ mới in phiếu kết quả.'],
   ])('does not offer printing when %o', async (patch, message) => {
-    const demo = createMockResultApi({ latency: 0 });
+    const demo = fakeResultApi();
     const order = { ...(await demo.get('cls-008')), ...patch };
     renderPage('cls-008', { ...demo, get: vi.fn().mockResolvedValue(order) });
 
@@ -121,7 +250,7 @@ describe('ParaclinicalResultPage (UC-67, UC-68)', () => {
 
   it('prints a copy right away when opened from "In lại (bản sao)" of the completed tab', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-    const api = createMockResultApi({ latency: 0 });
+    const api = fakeResultApi();
     render(
       <MemoryRouter initialEntries={[{ pathname: '/technician/results/cls-008', state: { reprint: true } }]}>
         <Routes>
@@ -258,13 +387,12 @@ describe('ParaclinicalResultPage (UC-67, UC-68)', () => {
 
   describe('tabs of the services ordered together', () => {
     function siblingApi() {
-      const labs = MOCK_RESULT_ORDERS.filter((entry) => entry.printForm === 'LAB').slice(0, 2);
+      const labs = ORDERS.filter((entry) => entry.printForm === 'LAB').slice(0, 2);
       const tabs = labs.map((entry) => ({ id: entry.id, serviceName: entry.serviceName, status: 'PERFORMED' }));
-      const api = createMockResultApi({ orders: labs.map((entry) => ({ ...entry, siblingServices: tabs })), latency: 0 });
-      vi.spyOn(api, 'get');
+      const api = fakeResultApi(labs.map((entry) => ({ ...entry, siblingServices: tabs })));
       // Like the backend, a saved draft comes back with the tab statuses (DRAFT for the saved service).
-      const saveDraft = api.saveDraft.bind(api);
-      vi.spyOn(api, 'saveDraft').mockImplementation(async (id, form) => ({
+      const saveDraft = api.saveDraft.getMockImplementation();
+      api.saveDraft.mockImplementation(async (id, form) => ({
         ...(await saveDraft(id, form)),
         siblingServices: tabs.map((tab) => (tab.id === id ? { ...tab, status: 'DRAFT' } : tab)),
       }));

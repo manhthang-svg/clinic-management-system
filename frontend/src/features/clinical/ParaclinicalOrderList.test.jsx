@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import ApiError from '../../apis/apiError';
-import { MOCK_RESULT_ORDERS } from '../technician/technicianData';
 import { ParaclinicalOrderList } from './ParaclinicalOrderList';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -214,6 +213,27 @@ describe('ParaclinicalOrderList (BR-25, BR-41)', () => {
         print.mockRestore();
     });
 
+    it('previews the slip on screen without printing, and hides it again (UC-50)', async () => {
+        const user = userEvent.setup();
+        const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+        const api = {
+            getParaclinicalOrders: vi.fn().mockResolvedValue(order([ultrasound, blood])),
+            prepareParaclinicalOrderPrint: vi.fn().mockResolvedValue(slip),
+        };
+        render(<ParaclinicalOrderList visitId="v1" api={api} />);
+
+        await user.click(await screen.findByRole('button', { name: 'Xem trước phiếu' }));
+
+        const preview = await screen.findByRole('region', { name: 'Xem trước phiếu chỉ định' });
+        expect(within(preview).getByRole('article', { name: 'Phiếu chỉ định cận lâm sàng' })).toHaveTextContent('Siêu âm ổ bụng');
+        expect(api.prepareParaclinicalOrderPrint).toHaveBeenCalledWith('o1');
+        expect(print).not.toHaveBeenCalled();
+
+        await user.click(within(preview).getByRole('button', { name: 'Ẩn xem trước' }));
+        expect(screen.queryByRole('region', { name: 'Xem trước phiếu chỉ định' })).not.toBeInTheDocument();
+        print.mockRestore();
+    });
+
     it('keeps one "In phiếu chỉ định" button for every print and shows MSG80 when the order was cancelled meanwhile', async () => {
         const user = userEvent.setup();
         const print = vi.spyOn(window, 'print').mockImplementation(() => {});
@@ -255,7 +275,12 @@ describe('ParaclinicalOrderList – submitted results', () => {
         const user = userEvent.setup();
         const completed = { ...blood, status: 'COMPLETED' };
         const labOrder = {
-            ...MOCK_RESULT_ORDERS.find((item) => item.id === 'cls-002'),
+            id: 'cls-002', printForm: 'LAB', kind: 'LAB', orderCode: 'CLS-2026-000102', serviceCode: 'XN-SH-GLU',
+            serviceName: 'Định lượng Glucose [Máu]', section: 'XÉT NGHIỆM SINH HÓA',
+            patient: { code: 'BN-000102', name: 'Trần Thị Hoa', age: 52, gender: 'Nữ', sex: 2 },
+            orderedAt: '2026-11-01T07:10:00Z', performedAt: '2026-11-01T07:20:00Z', status: 'COMPLETED',
+            performer: { id: 'tech-1', name: 'KTV Nguyễn Minh Tuấn' },
+            parameters: [{ code: 'GLU', name: 'Glucose', valueType: 'NUMERIC', unit: 'mmol/L', ref: { type: 'RANGE', low: 3.9, high: 6.4 } }],
             result: { status: 'SUBMITTED', submittedAt: '2026-11-01T08:09:00Z', values: { GLU: '11.4' } },
         };
         const resultApi = { viewForDoctor: vi.fn().mockResolvedValue(labOrder) };

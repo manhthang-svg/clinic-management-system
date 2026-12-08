@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { FormAlert } from '../../components/FormFields';
-import { resultMockApi } from './technicianData';
-import { resultApiFor } from './paraclinicalResultApi';
+import { resultApi } from './paraclinicalResultApi';
 import { ResultBreadcrumb } from './ResultEditor';
 import { resultErrorMessage } from './useResultForm';
 import { CtResultPage } from './CtResultPage';
@@ -28,7 +27,7 @@ const PAGES = {
 // luu cache cac tab da tai + tai truoc cac tab khac de chuyen tab khong phai cho
 export function ParaclinicalResultPage({ api: injectedApi }) {
   const { orderId } = useParams();
-  const baseApi = injectedApi ?? resultApiFor(orderId, resultMockApi);
+  const baseApi = injectedApi ?? resultApi;
   // cache phieu tung dich vu (promise): tab dang tai truoc thi dung lai request do
   const cacheRef = useRef(new Map());
   const [order, setOrder] = useState(null);

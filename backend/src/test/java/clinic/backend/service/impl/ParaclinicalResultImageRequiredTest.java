@@ -97,7 +97,7 @@ class ParaclinicalResultImageRequiredTest {
 
     private static SaveParaclinicalResultRequest request(String conclusion) {
         return new SaveParaclinicalResultRequest(null, null, conclusion, null, "Gan: bình thường", null, null,
-                null, null);
+                null);
     }
 
     private ImagingResult draftWithImages(int count) {
@@ -170,7 +170,7 @@ class ParaclinicalResultImageRequiredTest {
         assertThat(details(missing)).containsEntry("technique", "Vui lòng nhập kỹ thuật");
 
         SaveParaclinicalResultRequest withTechnique = new SaveParaclinicalResultRequest(null, null, "", "Chụp xoắn ốc",
-                "Nhu mô não bình thường", null, null, null, null);
+                "Nhu mô não bình thường", null, null, null);
         Throwable other = catchThrowable(() -> service.submit(TECHNICIAN_ID, detailId, withTechnique));
         assertThat(details(other)).doesNotContainKey("technique").containsKey("conclusion");
     }

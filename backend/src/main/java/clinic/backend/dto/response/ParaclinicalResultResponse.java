@@ -19,7 +19,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param isPerformer  true when the signed-in technician performed the service and may edit its result (EF-03)
  * @param parameters   lab parameters of the service, empty for descriptive results
  * @param result       the saved draft or submitted result, null before the first save
- * @param instruments  instruments of the room that may record this kind of result (V54)
  * @param registrationCode visit registration code printed on the slip (UC-68 step 2)
  * @param clinic       header of the printed slip (UC-77); null while the clinic facility is not configured
  */
@@ -49,7 +48,6 @@ public record ParaclinicalResultResponse(
         List<Parameter> parameters,
         Result result,
         int printCount,
-        List<Instrument> instruments,
         String registrationCode,
         Clinic clinic,
         List<SiblingService> siblingServices
@@ -99,10 +97,6 @@ public record ParaclinicalResultResponse(
     public record Reference(String type, BigDecimal low, BigDecimal high, List<String> normal, String text) {
     }
 
-    // UC-55, UC-67, UC-68: may thuc hien
-    public record Instrument(UUID id, String code, String name) {
-    }
-
     // UC-55, UC-67, UC-68: ket qua (BR-29)
     public record Result(
             String status,
@@ -116,8 +110,6 @@ public record ParaclinicalResultResponse(
             String description,
             Map<String, String> sections,
             String readingDoctor,
-            UUID instrumentId,
-            String instrumentName,
             List<ResultFile> files
     ) {
     }

@@ -33,7 +33,6 @@ import clinic.backend.entity.LabReferenceRange;
 import clinic.backend.entity.LabResult;
 import clinic.backend.entity.LabResultItem;
 import clinic.backend.entity.MedicalService;
-import clinic.backend.entity.ParaclinicalInstrument;
 import clinic.backend.entity.ParaclinicalOrder;
 import clinic.backend.entity.ParaclinicalOrderDetail;
 import clinic.backend.entity.Patient;
@@ -42,7 +41,6 @@ import clinic.backend.entity.StaffAccount;
 import clinic.backend.entity.Visit;
 import clinic.backend.enums.AuditLogAction;
 import clinic.backend.enums.ErrorCode;
-import clinic.backend.enums.InstrumentResultType;
 import clinic.backend.enums.LabParameterValueType;
 import clinic.backend.enums.LabReferenceType;
 import clinic.backend.enums.MedicalServiceType;
@@ -59,7 +57,6 @@ import clinic.backend.repository.LabReferenceRangeRepository;
 import clinic.backend.repository.LabResultRepository;
 import clinic.backend.repository.MedicalRecordRepository;
 import clinic.backend.repository.MedicalServiceRepository;
-import clinic.backend.repository.ParaclinicalInstrumentRepository;
 import clinic.backend.repository.ParaclinicalOrderDetailRepository;
 import clinic.backend.repository.PatientRepository;
 import clinic.backend.repository.RoomRepository;
@@ -110,7 +107,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     private final ServiceLabParameterRepository serviceLabParameterRepository;
     private final LabParameterRepository labParameterRepository;
     private final LabReferenceRangeRepository labReferenceRangeRepository;
-    private final ParaclinicalInstrumentRepository instrumentRepository;
     private final MedicalRecordRepository medicalRecordRepository;
     private final VisitRepository visitRepository;
     private final PatientRepository patientRepository;
@@ -185,7 +181,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
         requireEditableBy(context, technicianAccountId);
         Instant now = clock.instant();
         validateForSubmit(context, request);
-        // (may khong thuoc phong / sai loai -> INSTRUMENT_UNAVAILABLE, buoc 41-43)
         record(context, technicianAccountId, request, true, now);
 
         // dich vu -> HOAN THANH (buoc 45)
@@ -403,11 +398,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
         boolean isLab() {
             return form == ResultForm.LAB;
         }
-
-        // UC-67: loai may theo phieu ket qua
-        InstrumentResultType instrumentType() {
-            return isLab() ? InstrumentResultType.LAB : InstrumentResultType.IMAGING;
-        }
     }
 
     // UC-67, UC-68: tai du lieu theo id chi tiet chi dinh
@@ -551,19 +541,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
         }
     }
 
-    // UC-67 buoc 6 (EF-03): may phai thuoc phong va dung loai
-    // KIEM TRA MAY (buoc 41-43): may phai thuoc phong + dung loai, sai -> INSTRUMENT_UNAVAILABLE; khong chon -> rong
-    private Optional<ParaclinicalInstrument> instrumentFor(Context context, UUID instrumentId) {
-        if (instrumentId == null) {
-            return Optional.empty();
-        }
-        ParaclinicalInstrument instrument = instrumentRepository.findById(instrumentId)
-                .filter(found -> found.usableFor(context.detail().getRoomId(), context.instrumentType()))
-                .orElseThrow(() -> new AppException(ErrorCode.INSTRUMENT_UNAVAILABLE,
-                        Map.of("instrumentId", "Máy thực hiện đã chọn hiện không còn khả dụng")));
-        return Optional.of(instrument);
-    }
-
     // ---- ghi du lieu -------------------------------------------------------------------------------------------
 
     // UC-67 buoc 9 / AF-01: luu ket qua (dung chung luu nhap va gui; BR-104 gio nhan mau)
@@ -582,10 +559,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
             throw new AppException(ErrorCode.REQUEST_VALIDATION_FAILED,
                     Map.of("receivedAt", "Giờ nhận mẫu không được trước thời điểm chỉ định"));
         }
-        // kiem tra may KTV chon: phai thuoc phong + dung loai, sai -> INSTRUMENT_UNAVAILABLE (buoc 41-43)
-        Optional<ParaclinicalInstrument> instrument = instrumentFor(context, request.instrumentId());
-        UUID instrumentId = instrument.map(ParaclinicalInstrument::getId).orElse(null);
-        String instrumentName = instrument.map(ParaclinicalInstrument::getName).orElse(null);
         // chan doan so bo bac si ghi luc chi dinh (UC-49) -> in len phieu ket qua
         String diagnosis = context.order().getChandoansobo();
 
@@ -594,9 +567,9 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
             LabResult result = labResultRepository.findByOrderDetailId(detail.getId())
                     .orElseGet(() -> LabResult.start(ids.next(), now, detail.getId(), technicianAccountId,
                             detail.getMachidinh(), diagnosis));
-            // ghi: gio nhan mau, ket luan, gia tri tung chi so (kem cao/thap theo khoang tham chieu, may)
+            // ghi: gio nhan mau, ket luan, gia tri tung chi so (kem cao/thap theo khoang tham chieu)
             result.record(request.receivedAt(), trim(request.conclusion()),
-                    labValues(context, request, instrumentId, instrumentName), now);
+                    labValues(context, request), now);
             if (submit) {
                 result.submit(now);
             }
@@ -606,11 +579,11 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                     .orElseGet(() -> ImagingResult.start(ids.next(), now, detail.getId(), technicianAccountId,
                             detail.getMachidinh(), diagnosis));
             // ghi noi dung phieu: ky thuat, mo ta, cac muc mo ta (luu dang JSON), ket luan, de nghi,
-            // bac si doc ket qua, may thuc hien (khong con link PACS)
+            // bac si doc ket qua (khong con link PACS)
             result.record(new ImagingResult.Content(
                     trim(request.technique()), trim(request.description()), sectionsJson(request.sections()),
                     trim(request.conclusion()), null, null,
-                    trim(request.readingDoctor()), instrumentId, instrumentName), now);
+                    trim(request.readingDoctor())), now);
             if (submit) {
                 result.submit(now);
             }
@@ -625,9 +598,8 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     }
 
     // UC-67 buoc 3: gia tri tung chi so xet nghiem kem danh gia (BR-103, BR-133)
-    // doi gia tri KTV nhap thanh danh sach chi so xet nghiem de luu (kem don vi, khoang tham chieu, cao/thap, may)
-    private List<LabResultItem.Value> labValues(Context context, SaveParaclinicalResultRequest request,
-                                                UUID instrumentId, String instrumentName) {
+    // doi gia tri KTV nhap thanh danh sach chi so xet nghiem de luu (kem don vi, khoang tham chieu, cao/thap)
+    private List<LabResultItem.Value> labValues(Context context, SaveParaclinicalResultRequest request) {
         Map<String, String> values = Objects.requireNonNullElse(request.values(), Map.of());
         String groupLabel = serviceGroupRepository.findById(Objects.requireNonNullElse(
                         context.service().getServiceGroupId(), new UUID(0, 0)))
@@ -645,7 +617,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                     row.parameter().getUnit(), referenceText(row.range()), text, number, qualitative,
                     interpret(row.parameter(), row.range(), text), row.link().getDisplayOrder(),
                     row.link().getSectionName(), Objects.requireNonNullElse(row.link().getGroupName(),
-                    context.service().getTenchidinh()), groupLabel, instrumentId, instrumentName));
+                    context.service().getTenchidinh()), groupLabel));
         }
         return rows;
     }
@@ -802,7 +774,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     }
 
     // UC-67, UC-68: doi ket qua sang response (kem du lieu sua neu dang nhap)
-    // forEditing = false: bac si chi xem, bo qua danh sach may va cac tab (bot 2 query)
+    // forEditing = false: bac si chi xem, bo qua cac tab (bot 1 query)
     private ParaclinicalResultResponse toResponse(Context context, UUID technicianAccountId, boolean forEditing) {
         ParaclinicalOrderDetail detail = context.detail();
         ParaclinicalOrder order = context.order();
@@ -843,7 +815,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                         detail.getPerformerAccountId(), staffNames.get(detail.getPerformerAccountId())),
                 isPerformer,
                 rows.stream().map(ParaclinicalResultServiceImpl::parameter).toList(),
-                result, printCount, forEditing ? instruments(context) : List.of(),
+                result, printCount,
                 context.visit().map(Visit::getSovaovien).orElse(null),
                 clinicFacilityRepository.findCurrent()
                         .map(facility -> new ParaclinicalResultResponse.Clinic(
@@ -863,12 +835,9 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                 interpretations.put(item.getMachiso(), item.getInterpretation());
             }
         });
-        LabResultItem first = lab.getItems().stream().findFirst().orElse(null);
         return new ParaclinicalResultResponse.Result(
                 lab.getStatus().name(), lab.getUpdatedAt(), lab.getSubmittedAt(), lab.getGiolaymau(), values,
-                interpretations, lab.getGhichu(), null, null, null, null,
-                first == null ? null : first.getInstrumentId(), first == null ? null : first.getInstrumentNameSnapshot(),
-                List.of());
+                interpretations, lab.getGhichu(), null, null, null, null, List.of());
     }
 
     // UC-67, UC-68: phan ket qua CDHA, TDCN (BR-102)
@@ -878,7 +847,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                 imaging.getStatus().name(), imaging.getUpdatedAt(), imaging.getSubmittedAt(), null, null, null,
                 imaging.getKqclsKetluan(), imaging.getKqclsKythuat(), imaging.getKqclsMota(),
                 sectionsOf(imaging.getKqclsMotaChitiet()),
-                imaging.getReadingDoctorName(), imaging.getInstrumentId(), imaging.getInstrumentNameSnapshot(),
+                imaging.getReadingDoctorName(),
                 imageRepository.findByImagingResultIdOrderByDisplayOrderAsc(imaging.getId()).stream()
                         .map(image -> new ParaclinicalResultResponse.ResultFile(image.getId(), image.getFileName(),
                                 image.getMimeType(), null, image.getHinhanh(), image.getCaption()))
@@ -1017,19 +986,6 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                 .flatMap(room -> departmentRepository.findById(room.getDepartmentId()))
                 .map(department -> department.getDepartmentName())
                 .orElse(null);
-    }
-
-    // UC-67 buoc 2: may cua phong dung loai dich vu
-    // danh sach MAY cua phong, dung loai (xet nghiem / hinh anh), dang hoat dong -> o chon may
-    private List<ParaclinicalResultResponse.Instrument> instruments(Context context) {
-        if (context.detail().getRoomId() == null) {
-            return List.of();
-        }
-        return instrumentRepository.findAllByRoomIdAndActiveTrueOrderByCodeAsc(context.detail().getRoomId()).stream()
-                .filter(instrument -> instrument.getResultType() == context.instrumentType())
-                .map(instrument -> new ParaclinicalResultResponse.Instrument(
-                        instrument.getId(), instrument.getCode(), instrument.getName()))
-                .toList();
     }
 
     // UC-67, UC-68: ten nhan vien (KTV, bac si chi dinh)

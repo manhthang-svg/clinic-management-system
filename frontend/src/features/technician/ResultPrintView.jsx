@@ -1,5 +1,5 @@
 import { Barcode } from './Barcode';
-import { MOCK_CLINIC, PRINT_FORMS } from './technicianData';
+import { PRINT_FORMS } from './technicianData';
 import { formatLongDate, formatReference, formatTime, interpret, qualitativeLabel } from './useResultForm';
 
 // UC-68: ban in phieu ket qua, moi phieu 1 trang A4 theo mau phong kham
@@ -10,8 +10,8 @@ function images(form) {
 }
 
 function Header({ order, form: printForm, copy }) {
-  // phieu that in thong tin co so (UC-77), phieu demo in tieu de mau
-  const clinic = order.clinic === undefined ? MOCK_CLINIC : order.clinic;
+  // thong tin co so lay tu backend (UC-77); chua cau hinh thi backend tra null
+  const clinic = order.clinic;
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="flex items-start gap-3">
@@ -120,10 +120,9 @@ function Signature({ date, time, title, name, className = '' }) {
   );
 }
 
-// ai thuc hien, may nao, luc nao
+// thuc hien luc nao
 function PerformedBy({ order }) {
-  const instrument = order.result?.instrumentName;
-  if (!instrument && !order.performedAt) return null;
+  if (!order.performedAt) return null;
   return (
     <Row>
       {order.performedAt && (
@@ -131,7 +130,6 @@ function PerformedBy({ order }) {
           {new Date(order.performedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
         </Item>
       )}
-      {instrument && <Item label="Máy thực hiện:">{instrument}</Item>}
     </Row>
   );
 }

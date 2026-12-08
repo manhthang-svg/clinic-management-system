@@ -100,7 +100,7 @@ class ParaclinicalResultLabValidationTest {
     }
 
     private static SaveParaclinicalResultRequest received(Instant receivedAt) {
-        return new SaveParaclinicalResultRequest(receivedAt, null, "", null, null, null, null, null, null);
+        return new SaveParaclinicalResultRequest(receivedAt, null, "", null, null, null, null, null);
     }
 
     @Test
@@ -165,7 +165,7 @@ class ParaclinicalResultLabValidationTest {
         parameter("NOTE", clinic.backend.enums.LabParameterValueType.NUMERIC, false);
         labParameters();
         SaveParaclinicalResultRequest request = new SaveParaclinicalResultRequest(NOW.minusSeconds(60),
-                java.util.Map.of("GLU", "cao"), "Tăng đường huyết", null, null, null, null, null, null);
+                java.util.Map.of("GLU", "cao"), "Tăng đường huyết", null, null, null, null, null);
 
         Throwable thrown = catchThrowable(() -> service.submit(TECHNICIAN_ID, detailId, request));
 
@@ -185,7 +185,7 @@ class ParaclinicalResultLabValidationTest {
         parameter("GLU", clinic.backend.enums.LabParameterValueType.NUMERIC, true);
         labParameters();
         SaveParaclinicalResultRequest request = new SaveParaclinicalResultRequest(null,
-                java.util.Map.of("GLU", "5"), "Bình thường", null, null, null, null, null, null);
+                java.util.Map.of("GLU", "5"), "Bình thường", null, null, null, null, null);
 
         Throwable thrown = catchThrowable(() -> service.submit(TECHNICIAN_ID, detailId, request));
 
@@ -203,7 +203,7 @@ class ParaclinicalResultLabValidationTest {
         parameter("CHOL", clinic.backend.enums.LabParameterValueType.NUMERIC, true);
         labParameters();
         SaveParaclinicalResultRequest request = new SaveParaclinicalResultRequest(NOW.minusSeconds(60),
-                java.util.Map.of("GLU", "6,2", "CHOL", "4.1"), "", null, null, null, null, null, null);
+                java.util.Map.of("GLU", "6,2", "CHOL", "4.1"), "", null, null, null, null, null);
 
         Throwable thrown = catchThrowable(() -> service.submit(TECHNICIAN_ID, detailId, request));
 
