@@ -3,7 +3,7 @@ import { EyeOff } from 'lucide-react';
 // UC-50: khung xem truoc phieu chi dinh tren man hinh; khi in thi an di de giay khong bi in 2 lan
 export function OrderSlipPreview({ onHide, children }) {
     return (
-        <section aria-labelledby="order-slip-preview-title" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 print:hidden">
+        <section aria-labelledby="order-slip-preview-title" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left print:hidden">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h3 id="order-slip-preview-title" className="text-sm font-bold text-slate-900">Xem trước phiếu chỉ định</h3>
