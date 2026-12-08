@@ -13,10 +13,12 @@ const EMPTY_FORM = {
     ...Object.fromEntries(ORGAN_FIELDS.flatMap(([key]) => [[key, ''], [notesKey(key), '']])),
 };
 
+/** Chuyển giá trị chuỗi từ ô nhập sang Number; trả về null nếu rỗng/chưa nhập. */
 function optionalNumber(value) {
     return value === '' || value === null || value === undefined ? null : Number(value);
 }
 
+/** Chuyển dữ liệu chi tiết lượt khám từ API trả về thành object form để đổ lên UI. */
 function formFromResponse(data) {
     const findings = Object.fromEntries(ORGAN_FIELDS.flatMap(([key]) => [[key, ''], [notesKey(key), '']]));
     findings.organExam = data?.organFinding ?? '';
@@ -36,12 +38,14 @@ function formFromResponse(data) {
 
 /** So sánh giá trị theo cách ô nhập hiển thị, để số đã tải và chữ đã gõ của nó được coi là bằng nhau. */
 /** Thông báo cấp trang cho lỗi phía client: thông báo chẩn đoán nếu đó là lỗi duy nhất, ngược lại là MSG.CHECK_FIELDS. */
+/** Xác định thông báo lỗi tổng của trang khi validate form thất bại. */
 function pageErrorFor(errors) {
     const keys = Object.keys(errors);
     if (!keys.length) return '';
     return keys.length === 1 && errors.preliminaryDiagnosis ? errors.preliminaryDiagnosis : MSG.CHECK_FIELDS;
 }
 
+/** So sánh form hiện tại với form đã lưu để phát hiện thay đổi chưa lưu. */
 function sameForm(left, right) {
     return Object.keys(EMPTY_FORM).every((key) => (key === 'diagnoses'
         ? JSON.stringify(left[key] ?? []) === JSON.stringify(right[key] ?? [])
@@ -49,12 +53,17 @@ function sameForm(left, right) {
 }
 
 /** Bắt đầu tải danh sách dịch vụ cận lâm sàng; nếu lỗi thì panel chỉ định tự hiện. */
+/** Bắt đầu tải trước danh mục dịch vụ cận lâm sàng; panel chỉ định sẽ tự xử lý nếu lỗi. */
 export function startServicesRequest() {
     const promise = visitApi.getParaclinicalServices();
     promise.catch(() => {});
     return { promise, at: Date.now() };
 }
 
+/**
+ * Custom Hook quản lý toàn bộ state và logic cho màn hình Khám lâm sàng:
+ * tải dữ liệu lượt khám, tìm kiếm ICD-10, validate và lưu hồ sơ khám, chuyển tab/phòng.
+ */
 export function useClinicalExamination() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -210,6 +219,7 @@ export function useClinicalExamination() {
   const statusLabel = VISIT_STATUS_LABELS[visit?.status] ?? '—';
   const visitTypeLabel = visit?.doituongbnLoai === 'BHYT' ? 'Khám BHYT' : 'Khám dịch vụ';
 
+  /** Tạo payload JSON chuẩn từ dữ liệu form hiện tại để gửi lên API lưu khám lâm sàng. */
   const payload = (mode, nextStep = null) => ({
       mode, nextStep, reasonForVisit: form.reason,
       referralDiagnosis: form.referralSource === REFERRAL_HEALTH_FACILITY ? form.referralDiagnosis : null,
@@ -230,6 +240,7 @@ export function useClinicalExamination() {
       treatmentCarePerformed: null, version: clinicalData?.version ?? null,
   });
 
+  /** Validate form và gọi API lưu hồ sơ khám lâm sàng (nháp hoặc chính thức). */
   const save = async (mode, nextStep = null) => {
       const errors = validateExamination(form, mode, icdQuery);
       setFieldErrors(errors);
@@ -259,8 +270,10 @@ export function useClinicalExamination() {
       }
   };
 
+  /** Lưu nhanh hồ sơ khám ở chế độ nháp (DRAFT). */
   const saveDraft = () => save('DRAFT');
 
+  /** Xóa lỗi form hiện tại và chuyển sang tab chuyển phòng khám. */
   const openTransfer = () => {
       setPageError('');
       setFieldErrors({});

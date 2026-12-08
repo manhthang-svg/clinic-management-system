@@ -16,6 +16,7 @@ import visitApi from '../visits/visitApi';
 import { MSG, REFERRAL_HEALTH_FACILITY, VITAL_RULES, validateExamination } from './useExamination';
 import { useClinicalExamination, startServicesRequest } from './useClinicalExamination';
 
+/** Tính tuổi hiện tại của bệnh nhân dựa trên ngày sinh (dob). */
 function ageOf(dob) {
     if (!dob) return '—';
     const birth = new Date(`${dob}T00:00:00`);
@@ -26,21 +27,25 @@ function ageOf(dob) {
     return age;
 }
 
+/** Định dạng giá trị thời gian sang chuỗi ngày (dd/mm/yyyy) theo locale vi-VN. */
 function formatDate(value) {
     if (!value) return '—';
     return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' }).format(new Date(value));
 }
 
+/** Định dạng giá trị thời gian sang chuỗi giờ:phút (hh:mm) theo locale vi-VN. */
 function formatTime(value) {
     if (!value) return '—';
     return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 }
 
+/** Component hiển thị thông báo lỗi bên dưới từng ô nhập liệu. */
 function FieldError({ id, children }) {
     if (!children) return null;
     return <span id={id} className="mt-1 block text-[11px] font-normal text-rose-600">{children}</span>;
 }
 
+/** Component ô nhập liệu dạng textarea dùng chung (kèm đếm ký tự và hiển thị lỗi). */
 function Field({ label, value, onChange, placeholder, maxLength = 500, rows = 2, error }) {
     const errorId = useId();
     return (
@@ -64,6 +69,7 @@ function Field({ label, value, onChange, placeholder, maxLength = 500, rows = 2,
     );
 }
 
+/** Component ô nhập chỉ số sinh hiệu (mạch, nhiệt độ, huyết áp, SpO2...) kèm đơn vị đo. */
 function Vital({ label, value, unit, onChange, error, type = 'number' }) {
     const errorId = useId();
     return (
@@ -78,6 +84,7 @@ function Vital({ label, value, unit, onChange, error, type = 'number' }) {
     );
 }
 
+/** Component hiển thị 1 cặp nhãn - giá trị thông tin hành chính của bệnh nhân. */
 function Info({ label, children }) {
     return <div className="min-w-0"><p className="text-[10px] leading-4 text-slate-400">{label}</p><p className="truncate text-xs font-semibold leading-5 text-slate-700">{children || '—'}</p></div>;
 }
