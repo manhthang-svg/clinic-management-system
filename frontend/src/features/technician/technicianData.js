@@ -806,7 +806,8 @@ export function groupCompletedResults(rows) {
   });
 }
 
-// hang doi KTV hien 1 dong / phieu cua benh nhan, backend tra 1 item / dich vu -> gom lai thanh dong
+// Backend trả một phần tử cho mỗi dịch vụ. Hàng đợi hiển thị một dòng cho mỗi phiếu chỉ định.
+// Các hàm dưới đây xác định trạng thái của dòng và chọn dịch vụ tương ứng khi kỹ thuật viên thao tác.
 
 // dich vu da vao hang doi phong: da check-in, co so thu tu hoac da lam tiep
 export function isServiceCheckedIn(service) {

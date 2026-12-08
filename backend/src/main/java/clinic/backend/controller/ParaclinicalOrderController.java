@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 // UC-49, UC-50, UC-54, UC-76: API chi dinh CLS (BR-10, BR-25, BR-41, BR-101)
+// hàm nhận chỉ định cận lâm sàng của bác sĩ
 @RestController
 @RequestMapping("/api/v1/paraclinical-orders")
 @RequiredArgsConstructor
