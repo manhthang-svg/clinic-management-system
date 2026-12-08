@@ -54,10 +54,6 @@ public class ImagingResultImage extends UuidEntity {
     @Column(name = "caption", length = 255)
     private String caption;
 
-    /** Whether the image is printed on the slip (V32). */
-    @Column(name = "print_on_slip", nullable = false)
-    private boolean printOnSlip = true;
-
     // UC-67: anh ket qua noi soi, sieu am (BR-105)
     private ImagingResultImage(UUID id) {
         super(id);

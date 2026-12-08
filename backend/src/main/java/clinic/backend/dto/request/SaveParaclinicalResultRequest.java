@@ -42,9 +42,6 @@ public record SaveParaclinicalResultRequest(
         @Size(max = 255, message = "Tên bác sĩ đọc kết quả không được vượt quá 255 ký tự")
         String readingDoctor,
 
-        // UC-67: may thuc hien
-        UUID instrumentId,
-
         // UC-67: chu thich anh (BR-105)
         // chu thich anh: id anh -> chu thich (anh da tai len rieng qua /images)
         @Size(max = 10, message = "Tối đa 10 ảnh")

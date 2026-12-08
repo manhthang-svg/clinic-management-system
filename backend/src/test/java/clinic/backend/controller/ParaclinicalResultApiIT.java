@@ -162,17 +162,16 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
                         // gio nhan mau: sau thoi diem chi dinh, khong o tuong lai (BR-104)
                         .content("{\"receivedAt\":\"" + java.time.Instant.now() + "\","
                                 + "\"values\":{\"" + glucose + "\":\"11,4\",\"" + cholesterol + "\":\"4.1\"},"
-                                + "\"conclusion\":\"Tăng đường huyết\",\"instrumentId\":\"" + fixture.labInstrument() + "\"}"))
+                                + "\"conclusion\":\"Tăng đường huyết\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.result.status").value("SUBMITTED"))
-                .andExpect(jsonPath("$.data.result.instrumentName").value("Máy sinh hóa"))
                 .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
         assertThat(jdbc.queryForObject("select status from visits where id = ?", String.class, fixture.visitId()))
                 .isEqualTo("WAITING_CONCLUSION");
         assertThat(jdbc.queryForObject("""
                 select count(*) from lab_result_items i join lab_results r on r.id = i.lab_result_id
-                where r.order_detail_id = ? and i.ketquabatthuong = '1' and i.instrument_name_snapshot = 'Máy sinh hóa'
+                where r.order_detail_id = ? and i.ketquabatthuong = '1'
                 """, Integer.class, fixture.detailId())).isEqualTo(1);
 
         // BR-29: the result is locked; UC-68 counts the print.
@@ -212,25 +211,15 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void performerSubmitsAnUltrasoundResultWithItsInstrument() throws Exception {
+    void performerSubmitsAnUltrasoundResultWithItsImage() throws Exception {
         Fixture fixture = fixture("IMAGING", "Siêu âm ổ bụng tổng quát");
         String token = accessToken(fixture.technician());
 
         mockMvc.perform(withToken(get(path(fixture)), token))
-                .andExpect(jsonPath("$.data.printForm").value("ULTRASOUND"))
-                .andExpect(jsonPath("$.data.instruments", hasSize(1)))
-                .andExpect(jsonPath("$.data.instruments[0].code").value(fixture.imagingInstrumentCode()));
-
-        // A LAB instrument cannot record an imaging result (V54).
-        mockMvc.perform(withToken(put(path(fixture) + "/draft"), token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"conclusion\":\"\",\"instrumentId\":\"" + fixture.labInstrument() + "\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("INSTRUMENT_UNAVAILABLE"));
+                .andExpect(jsonPath("$.data.printForm").value("ULTRASOUND"));
 
         String ultrasound = "{\"description\":\"Gan: bình thường\",\"sections\":{\"gan\":\"Bình thường\"},"
-                + "\"conclusion\":\"Siêu âm ổ bụng bình thường\",\"readingDoctor\":\"BS Lan\","
-                + "\"instrumentId\":\"" + fixture.imagingInstrument() + "\"}";
+                + "\"conclusion\":\"Siêu âm ổ bụng bình thường\",\"readingDoctor\":\"BS Lan\"}";
 
         // An imaging result needs at least one image.
         mockMvc.perform(withToken(post(path(fixture) + "/commands/submit"), token)
@@ -250,8 +239,7 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.result.status").value("SUBMITTED"))
                 .andExpect(jsonPath("$.data.result.sections.gan").value("Bình thường"))
-                .andExpect(jsonPath("$.data.result.readingDoctor").value("BS Lan"))
-                .andExpect(jsonPath("$.data.result.instrumentName").value("Máy siêu âm"));
+                .andExpect(jsonPath("$.data.result.readingDoctor").value("BS Lan"));
     }
 
     @Test
@@ -331,8 +319,7 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
 
     // ---- fixture -----------------------------------------------------------------------------------------------
 
-    private record Fixture(StaffAccount technician, UUID detailId, UUID visitId, String[] parameterCodes,
-                           UUID labInstrument, UUID imagingInstrument, String imagingInstrumentCode) {
+    private record Fixture(StaffAccount technician, UUID detailId, UUID visitId, String[] parameterCodes) {
     }
 
     private static String path(Fixture fixture) {
@@ -375,9 +362,6 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
             insertParameter(service, codes[0], "Glucose", 1, "3.9", "6.4");
             insertParameter(service, codes[1], "Cholesterol", 2, "3.0", "5.2");
         }
-        UUID labInstrument = insertInstrument(room, "MSH-" + suffix, "Máy sinh hóa", "LAB");
-        String imagingCode = "MSA-" + suffix;
-        UUID imagingInstrument = insertInstrument(room, imagingCode, "Máy siêu âm", "IMAGING");
 
         UUID patient = UUID.randomUUID();
         jdbc.update("""
@@ -425,7 +409,7 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
                 values (?, ?, ?, ?, now(), ?, 50000, 50000, 50000, ?, 1, 'PENDING_RESULT', ?, now(), now(), now(),
                     now(), now(), 0)
                 """, detail, order, service, "CD-" + suffix, serviceName, room, technician.getId());
-        return new Fixture(technician, detail, visit, codes, labInstrument, imagingInstrument, imagingCode);
+        return new Fixture(technician, detail, visit, codes);
     }
 
     /** Another performed service of the same order, in the same room and with the same service. */
@@ -456,16 +440,6 @@ class ParaclinicalResultApiIT extends PostgresIntegrationTest {
                     effective_from, source, is_active)
                 values (?, 'RANGE', ?::numeric, ?::numeric, date '2020-01-01', 'Kiểm thử', true)
                 """, parameter, low, high);
-    }
-
-    private UUID insertInstrument(UUID room, String code, String name, String resultType) {
-        UUID id = UUID.randomUUID();
-        jdbc.update("""
-                insert into paraclinical_instruments (id, code, name, result_type, room_id, created_at, updated_at,
-                    version)
-                values (?, ?, ?, ?, ?, now(), now(), 0)
-                """, id, code, name, resultType, room);
-        return id;
     }
 
     private static String suffix() {

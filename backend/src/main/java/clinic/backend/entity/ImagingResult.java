@@ -84,19 +84,11 @@ public class ImagingResult extends VersionedEntity {
     @Column(name = "print_count", nullable = false)
     private int printCount;
 
-    /** IMAGING instrument that performed the service (V54); null while the result is a draft. */
-    @Column(name = "instrument_id")
-    private UUID instrumentId;
-
-    /** Instrument name when the result was submitted, so later renames do not change the slip (V54). */
-    @Column(name = "instrument_name_snapshot", length = 255)
-    private String instrumentNameSnapshot;
-
     // UC-67: noi dung KTV nhap (BR-102)
     /** The descriptive content entered by the technician (UC-67 step 3). */
     public record Content(
             String technique, String description, String detailsJson, String conclusion, String recommendation,
-            String imageLink, String readingDoctorName, UUID instrumentId, String instrumentName) {
+            String imageLink, String readingDoctorName) {
     }
 
     // UC-67, UC-68: ket qua CDHA, TDCN (BR-29, BR-102)
@@ -135,8 +127,6 @@ public class ImagingResult extends VersionedEntity {
         this.kqclsDenghi = content.recommendation();
         this.kqclsLinkhinhanh = content.imageLink();
         this.readingDoctorName = content.readingDoctorName();
-        this.instrumentId = content.instrumentId();
-        this.instrumentNameSnapshot = content.instrumentName();
         touch(now);
     }
 

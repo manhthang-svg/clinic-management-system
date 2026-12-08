@@ -159,7 +159,6 @@ export function interpret(parameter, value) {
 export function emptyLabResult(order) {
   return {
     receivedAt: '',
-    instrumentId: '',
     values: Object.fromEntries(order.parameters.map((p) => [p.code, ''])),
     conclusion: '',
     note: '',
@@ -170,7 +169,6 @@ export function emptyLabResult(order) {
 export function emptyDescriptiveResult() {
   return {
     technique: '', description: '', conclusion: '', readingDoctor: '', files: [],
-    instrumentId: '',
   };
 }
 
@@ -319,7 +317,6 @@ const ERROR_MESSAGE = {
   REQUEST_VALIDATION_FAILED: MSG.fixFields,
   RESULT_NOT_EDITABLE: 'Chỉ định chưa được xác nhận thực hiện nên chưa thể nhập kết quả.',
   CLINIC_FACILITY_NOT_CONFIGURED: MSG.clinicMissing,
-  INSTRUMENT_UNAVAILABLE: 'Máy thực hiện đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.', // MSG40
   NOT_PERFORMER: MSG.notPerformer,
   RESULT_ALREADY_SUBMITTED: MSG.submitted,
   RESULT_IMAGE_INVALID: 'Ảnh không hợp lệ: chỉ nhận ảnh JPG hoặc PNG tối đa 10 MB.',

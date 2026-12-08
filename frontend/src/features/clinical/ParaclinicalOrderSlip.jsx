@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LoaderCircle, Printer } from 'lucide-react';
+import { Eye, LoaderCircle, Printer } from 'lucide-react';
 import visitApi from '../visits/visitApi';
 import { VISIT_TYPE_LABELS, ageText } from '../visits/visitData';
 import { Barcode } from '../technician/Barcode';
 import { printErrorMessage } from './clinicalData';
+import { OrderSlipPreview } from './OrderSlipPreview';
 
 /** A self-pay visit's services have no room until the payment (BR-50-01, BR-50-02). */
 function roomLabel(sheet, insured) {
@@ -202,6 +203,9 @@ export function PrintOrderButton({ orderId, api = visitApi, className = '' }) {
     const [job, setJob] = useState(null);
     const [printing, setPrinting] = useState(false);
     const [error, setError] = useState('');
+    // phieu dang xem truoc tren man hinh (null = dang an)
+    const [preview, setPreview] = useState(null);
+    const [loadingPreview, setLoadingPreview] = useState(false);
 
     // Open the dialog only once the slip is in the DOM, then remove it so another order's print does not include it.
     useEffect(() => {
@@ -225,20 +229,56 @@ export function PrintOrderButton({ orderId, api = visitApi, className = '' }) {
         }
     };
 
+    // bam lan 1 tai phieu va hien ra, bam lan 2 thi an di (API chi doc, khong ghi gi vao DB)
+    const handlePreview = async () => {
+        if (preview) {
+            setPreview(null);
+            return;
+        }
+        setLoadingPreview(true);
+        setError('');
+        try {
+            setPreview(await api.prepareParaclinicalOrderPrint(orderId));
+        } catch (err) {
+            setError(printErrorMessage(err));
+        } finally {
+            setLoadingPreview(false);
+        }
+    };
+
     return (
         <div className={`space-y-3 ${className}`}>
-            <button
-                type="button"
-                onClick={handlePrint}
-                disabled={printing}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-            >
-                {printing
-                    ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
-                    : <Printer aria-hidden="true" className="h-4 w-4" />}
-                {printing ? 'Đang chuẩn bị phiếu…' : 'In phiếu chỉ định'}
-            </button>
+            <div className="inline-flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    onClick={handlePreview}
+                    disabled={loadingPreview}
+                    aria-expanded={Boolean(preview)}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {loadingPreview
+                        ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+                        : <Eye aria-hidden="true" className="h-4 w-4" />}
+                    {loadingPreview ? 'Đang tải phiếu…' : preview ? 'Ẩn xem trước' : 'Xem trước phiếu'}
+                </button>
+                <button
+                    type="button"
+                    onClick={handlePrint}
+                    disabled={printing}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-teal-700 px-4 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                >
+                    {printing
+                        ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+                        : <Printer aria-hidden="true" className="h-4 w-4" />}
+                    {printing ? 'Đang chuẩn bị phiếu…' : 'In phiếu chỉ định'}
+                </button>
+            </div>
             {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+            {preview && (
+                <OrderSlipPreview onHide={() => setPreview(null)}>
+                    <ParaclinicalOrderSlip slip={preview} />
+                </OrderSlipPreview>
+            )}
             {job && createPortal(
                 <div className="hidden print:block">
                     <ParaclinicalOrderSlip slip={job.slip} />

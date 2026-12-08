@@ -68,14 +68,6 @@ public class LabResultItem extends UuidEntity {
     @Column(name = "ngayketqua")
     private Instant ngayketqua;
 
-    /** LAB instrument that ran this value (V54); null while the result is a draft. */
-    @Column(name = "instrument_id")
-    private UUID instrumentId;
-
-    /** Instrument name when the result was submitted, so later renames do not change the slip (V54). */
-    @Column(name = "instrument_name_snapshot", length = 255)
-    private String instrumentNameSnapshot;
-
     @Column(name = "service_lab_parameter_id")
     private UUID serviceLabParameterId;
 
@@ -106,8 +98,7 @@ public class LabResultItem extends UuidEntity {
     public record Value(
             UUID id, UUID serviceLabParameterId, String code, String name, String unit, String referenceText,
             String text, BigDecimal numericValue, String qualitativeCode, String interpretation,
-            int displayOrder, String sectionName, String groupName, String groupLabel,
-            UUID instrumentId, String instrumentName) {
+            int displayOrder, String sectionName, String groupName, String groupLabel) {
     }
 
     // UC-67: 1 chi so cua ket qua xet nghiem (BR-103, BR-133)
@@ -135,8 +126,6 @@ public class LabResultItem extends UuidEntity {
         item.displayOrderSnapshot = value.displayOrder();
         item.sectionNameSnapshot = value.sectionName();
         item.groupNameSnapshot = value.groupName();
-        item.instrumentId = value.instrumentId();
-        item.instrumentNameSnapshot = value.instrumentName();
         return item;
     }
 
