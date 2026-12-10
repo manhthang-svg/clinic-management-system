@@ -70,7 +70,7 @@ clinic:
   national-prescription-simulator:
     response-delay: ${NATIONAL_PRESCRIPTION_SIMULATOR_RESPONSE_DELAY:0ms}
     timeout: 10s
-    # NONE (every send accepted), NO_RESPONSE (UC-90 AF-02) or REJECT (first send of each code rejected, UC-91/92).
+    # NONE (every send accepted), NO_RESPONSE (a send is never answered, UC-90 AF-02) or REJECT (first send of each code rejected, UC-91/92).
     failure-mode: ${NATIONAL_PRESCRIPTION_SIMULATOR_FAILURE_MODE:NONE}
     # Demonstration passwords of the national accounts (QĐ 808 III, VI); empty accepts any non-blank password.
     # One value for the facility and one shared by every Doctor; the clinic never stores either (BR-59-17).

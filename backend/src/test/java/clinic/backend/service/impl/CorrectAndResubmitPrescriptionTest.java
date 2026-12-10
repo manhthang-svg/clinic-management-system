@@ -265,11 +265,30 @@ class CorrectAndResubmitPrescriptionTest {
         assertThat(system.submit("khong-hop-le", json(validPrescription(VALID_CODE))).tokenInvalid()).isTrue();
     }
 
+    // NO_RESPONSE mode: demonstrates UC-90 AF-02
+
     @Test
-    void noAnswerModeReportsTheSystemUnavailable() {
+    void noAnswerModeDoesNotAnswerASend() {
+        SimulatedNationalPrescriptionSystemImpl system = simulator(FailureMode.NO_RESPONSE);
+        String token = prescriberToken(system);
+
+        assertThatThrownBy(() -> system.submit(token, json(validPrescription(VALID_CODE))))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode())
+                        .isEqualTo(ErrorCode.NATIONAL_PRESCRIPTION_SYSTEM_UNAVAILABLE));
+    }
+
+    @Test
+    void noAnswerModeStillSignsInAndAddsDoctors() {
+        SimulatedNationalPrescriptionSystemImpl system = simulator(FailureMode.NO_RESPONSE);
+
+        assertThat(prescriberToken(system)).isNotBlank();
+    }
+
+    @Test
+    void aDelayAsLongAsTheTimeoutLeavesEveryCallUnanswered() {
         SimulatedNationalPrescriptionSystemImpl system = new SimulatedNationalPrescriptionSystemImpl(
-                new NationalPrescriptionSimulatorProperties(Duration.ZERO, Duration.ofSeconds(10),
-                        FailureMode.NO_RESPONSE, "", ""),
+                new NationalPrescriptionSimulatorProperties(Duration.ofMillis(1), Duration.ofMillis(1),
+                        FailureMode.NONE, "", ""),
                 staffAccounts, facilities, clock);
 
         assertThatThrownBy(() -> system.signInFacility(FACILITY, "co-so".toCharArray()))
