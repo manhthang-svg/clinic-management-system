@@ -299,7 +299,7 @@ export function submissionError(error) {
 const ZONE = 'Asia/Ho_Chi_Minh';
 
 export const PRINT_MSG = {
-    NOT_PRINTABLE: 'Gửi đơn thành công trước khi in.', // MSG135 (ASSUMPTION wording)
+    NOT_PRINTABLE: 'Chỉ có thể in đơn thuốc sau khi gửi thành công.', // MSG90
     // PO 23/11/2026: the conclusion, prescription and appointment are printed once the record is closed.
     RECORD_NOT_CLOSED: 'Vui lòng xác nhận kết luận trước khi in.', // MSG61
 };
