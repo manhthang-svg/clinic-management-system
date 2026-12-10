@@ -29,7 +29,6 @@ import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
 import PaymentHistoryPage from "../features/payments/PaymentHistoryPage.jsx";
 import HomeRedirect from "./HomeRedirect.jsx";
 import ReceptionistPatientsPage from "../features/patients/ReceptionistPatientsPage.jsx";
-import ReceptionistAppointmentsPage from "../features/visits/ReceptionistAppointmentsPage.jsx";
 import ReceptionistCreatePatientPage from "../features/patients/ReceptionistCreatePatientPage.jsx";
 import ReceptionistVisitRegisterPage from "../features/visits/ReceptionistVisitRegisterPage.jsx";
 import ReceptionistPatientDetailPage from "../features/patients/ReceptionistPatientDetailPage.jsx";
@@ -352,12 +351,6 @@ export function AppRoutes({
           <Route
             path="patients/:id/register"
             element={<ReceptionistVisitRegisterPage />}
-          />
-
-          {/* Lịch khám */}
-          <Route
-            path="appointments"
-            element={<ReceptionistAppointmentsPage />}
           />
 
           {/* Tình trạng hàng đợi phòng khám (UC-42) */}
