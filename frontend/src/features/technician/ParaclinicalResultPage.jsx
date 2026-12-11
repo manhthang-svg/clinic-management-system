@@ -14,13 +14,13 @@ import { XRayResultPage } from './XRayResultPage';
 
 // moi mau phieu co 1 trang nhap rieng
 const PAGES = {
-  LAB: LabResultPage,
-  ULTRASOUND: UltrasoundResultPage,
-  ENDOSCOPY: EndoscopyResultPage,
-  XRAY: XRayResultPage,
-  CT: CtResultPage,
-  MRI: MriResultPage,
-  ECG: EcgResultPage,
+  LAB: LabResultPage, // Xét nghiệm
+  ULTRASOUND: UltrasoundResultPage, // Siêu âm, nội soi
+  ENDOSCOPY: EndoscopyResultPage, // Siêu âm, nội soi
+  XRAY: XRayResultPage, // X-quang, điện tim
+  CT: CtResultPage,  // CT MRI
+  MRI: MriResultPage, // CT MRI
+  ECG: EcgResultPage, // X-quang, điện tim
 };
 
 // UC-67: tai phieu va mo trang nhap dung loai dich vu
