@@ -10,7 +10,7 @@ import { VisitPatientCard } from './VisitPatientCard';
 import { VisitRoomPicker } from './VisitRoomPicker';
 import { VisitTicket } from './VisitTicket';
 import { referralSourceOf, loadErrorMessage, msg22 } from './useVisitForm';
-import { PRIORITY_REASON_OPTIONS, REFERRAL_SOURCE_LABELS, VISIT_TYPE_LABELS } from './visitData';
+import { REFERRAL_SOURCE_LABELS, priorityReasonOptions, VISIT_TYPE_LABELS } from './visitData';
 import { ROUTES } from '../../routes/routes';
 import { RadioRow } from './RadioRow';
 import { StatusCard } from './StatusCard';
@@ -156,7 +156,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                         className={`${INPUT_CLASS} cursor-pointer`}
                       >
                         <option value="">Chọn lý do</option>
-                        {PRIORITY_REASON_OPTIONS.map(([value, label]) => (
+                        {priorityReasonOptions(patient, today).map(([value, label]) => (
                           <option key={value} value={value}>{label}</option>
                         ))}
                       </select>

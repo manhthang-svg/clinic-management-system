@@ -287,13 +287,13 @@ describe('ClinicalExaminationPage', () => {
         fireEvent.change(screen.getByLabelText(/1\. Toàn thân/), { target: { value: 'Tỉnh, tiếp xúc tốt' } });
         fireEvent.click(screen.getByRole('button', { name: 'Quay lại danh sách' }));
 
-        expect(screen.getByRole('dialog')).toHaveTextContent('Bạn có thay đổi chưa lưu');
-        fireEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
+        expect(screen.getByRole('dialog')).toHaveTextContent('Bạn có các thay đổi chưa được lưu. Bạn có muốn loại bỏ những thay đổi này không?');
+        fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }));
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(screen.getByDisplayValue('Tỉnh, tiếp xúc tốt')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Quay lại danh sách' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Rời đi' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Loại bỏ' }));
         expect(await screen.findByText('Danh sách chờ khám')).toBeInTheDocument();
     });
 

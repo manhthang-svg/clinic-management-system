@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText } from './visitData';
+import { ageText, priorityReasonOptions } from './visitData';
 
 const at = new Date(2026, 10, 12); // 12/11/2026
 
@@ -26,5 +26,29 @@ describe('ageText', () => {
   it('shows a dash without a valid date of birth', () => {
     expect(ageText(null, at)).toBe('—');
     expect(ageText('2027-01-01', at)).toBe('—');
+  });
+});
+
+describe('priorityReasonOptions', () => {
+  const today = '2026-12-07';
+  const codes = (patient) => priorityReasonOptions(patient, today).map(([value]) => value);
+
+  it('shows "Trẻ em dưới 06 tuổi" only under 6 and "Phụ nữ có thai" only for a female patient', () => {
+    expect(codes({ ngaysinh: '2020-12-08', gioitinh: 1 })).toEqual(
+      ['CHILD_UNDER_6', 'EXTREME_DISABILITY', 'SEVERE_DISABILITY', 'MERITORIOUS']);
+    expect(codes({ ngaysinh: '2020-12-07', gioitinh: 2 })).toEqual(
+      ['PREGNANT', 'EXTREME_DISABILITY', 'SEVERE_DISABILITY', 'MERITORIOUS']);
+  });
+
+  it('shows "Người từ đủ 75 tuổi trở lên" from the 75th birthday', () => {
+    expect(codes({ ngaysinh: '1951-12-07', gioitinh: 1 })).toContain('AGED_75_PLUS');
+    expect(codes({ ngaysinh: '1951-12-08', gioitinh: 1 })).not.toContain('AGED_75_PLUS');
+  });
+
+  it('keeps a reason the birth year alone cannot rule out', () => {
+    expect(codes({ ngaysinh: '2020', gioitinh: 1 })).toContain('CHILD_UNDER_6');
+    expect(codes({ ngaysinh: '1951', gioitinh: 1 })).toContain('AGED_75_PLUS');
+    expect(codes({ ngaysinh: '2019', gioitinh: 1 })).not.toContain('CHILD_UNDER_6');
+    expect(codes({ gioitinh: 1 })).toEqual(expect.arrayContaining(['CHILD_UNDER_6', 'AGED_75_PLUS']));
   });
 });

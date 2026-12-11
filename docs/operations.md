@@ -50,7 +50,7 @@ the documentation should be exposed.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS` | For UC-75 reminder emails | Free SMTP server. Defaults `localhost`, `1025`, no account, no TLS (Mailpit). Gmail: `smtp.gmail.com`, `587`, the Gmail address, its App Password (secret, never commit), the same address, `true`, `true` |
 | `CLINIC_HEALTH_DEPARTMENT` | No | "Sở Y tế" printed in the header of the medical-record PDF, form 15/BV1 (UC-53); default empty |
 | `CLINIC_ARCHIVE_ROOT` | No | Directory of the write-once archive packages of closed medical records (UC-58, BR-126); default `.clinic-archive` (git-ignored). Back it up, with one off-site copy (CV 365 mục III.2) |
-| `NATIONAL_PRESCRIPTION_SIMULATOR_FAILURE_MODE`, `NATIONAL_PRESCRIPTION_SIMULATOR_RESPONSE_DELAY` | No | Simulated national prescription system: `NONE` (every send accepted), `NO_RESPONSE` (UC-90 AF-02) or `REJECT` (first send of each prescription rejected, UC-91/92), and a response delay |
+| `NATIONAL_PRESCRIPTION_SIMULATOR_FAILURE_MODE`, `NATIONAL_PRESCRIPTION_SIMULATOR_RESPONSE_DELAY` | No | Simulated national prescription system: `NONE` (every send accepted), `NO_RESPONSE` (a send is never answered, UC-90 AF-02; sign-ins still answer) or `REJECT` (first send of each prescription rejected, UC-91/92), and a response delay |
 | `NATIONAL_PRESCRIPTION_SIMULATOR_FACILITY_PASSWORD`, `NATIONAL_PRESCRIPTION_SIMULATOR_PRESCRIBER_PASSWORD` | No | Demonstration passwords of the facility's and the Doctors' national accounts; empty accepts any non-blank password. The clinic never stores either (BR-59-17) |
 
 ## Recover the Bootstrap Admin

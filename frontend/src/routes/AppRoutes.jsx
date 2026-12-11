@@ -29,7 +29,6 @@ import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
 import PaymentHistoryPage from "../features/payments/PaymentHistoryPage.jsx";
 import HomeRedirect from "./HomeRedirect.jsx";
 import ReceptionistPatientsPage from "../features/patients/ReceptionistPatientsPage.jsx";
-import ReceptionistAppointmentsPage from "../features/visits/ReceptionistAppointmentsPage.jsx";
 import ReceptionistCreatePatientPage from "../features/patients/ReceptionistCreatePatientPage.jsx";
 import ReceptionistVisitRegisterPage from "../features/visits/ReceptionistVisitRegisterPage.jsx";
 import ReceptionistPatientDetailPage from "../features/patients/ReceptionistPatientDetailPage.jsx";
@@ -59,6 +58,7 @@ export function AppRoutes({
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect session={session} />} />
+      <Route path={ROUTES.LOGIN} element={<HomeRedirect session={session} />} />
 
       {/* ADMIN */}
       <Route element={<ProtectRoute session={session} requiredRole="ADMIN" />}>
@@ -353,12 +353,6 @@ export function AppRoutes({
             element={<ReceptionistVisitRegisterPage />}
           />
 
-          {/* Lịch khám */}
-          <Route
-            path="appointments"
-            element={<ReceptionistAppointmentsPage />}
-          />
-
           {/* Tình trạng hàng đợi phòng khám (UC-42) */}
           <Route path="room-queue" element={<ReceptionistRoomQueuePage />} />
           <Route path="room-queue/:roomId" element={<ReceptionistRoomQueuePage />} />
@@ -457,8 +451,8 @@ export function AppRoutes({
             />
           }
         >
-          <Route index element={<TechnicianDashboardPage key={session.account.id} currentUser={session.account} />} />
-          <Route path="dashboard" element={<TechnicianDashboardPage key={session.account.id} currentUser={session.account} />} />
+          <Route index element={<TechnicianDashboardPage key={session.account?.id} currentUser={session.account} />} />
+          <Route path="dashboard" element={<TechnicianDashboardPage key={session.account?.id} currentUser={session.account} />} />
           <Route path="queue" element={<TechnicianQueuePage />} />
           <Route path="results" element={<ParaclinicalResultListPage />} />
           <Route path="results/:orderId" element={<ParaclinicalResultPage />} />

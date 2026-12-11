@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { createAccountApi } from './features/accounts/accountApi';
 import { ChangePasswordForm } from './features/auth/ChangePasswordForm';
 import { LoginPage } from './features/auth/LoginPage';
@@ -39,6 +39,7 @@ export function App({
 }) {
   const session = useSession(sessionManager);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const account = useMemo(
     () => accountApi ?? createAccountApi(apiClient),
@@ -93,9 +94,9 @@ export function App({
 
   if (session.status === 'anonymous' || holdingLogin) {
     const isPublicPaymentResult =
-      window.location.pathname.startsWith('/payment/result') ||
-      window.location.pathname.startsWith('/payment/success') ||
-      window.location.pathname.startsWith('/payment/cancel');
+      location.pathname.startsWith('/payment/result') ||
+      location.pathname.startsWith('/payment/success') ||
+      location.pathname.startsWith('/payment/cancel');
 
     if (isPublicPaymentResult) {
       return (
@@ -109,8 +110,15 @@ export function App({
       );
     }
 
+    if (session.status === 'anonymous' && (
+      location.pathname !== ROUTES.LOGIN || location.search || location.hash
+    )) {
+      return <Navigate to={ROUTES.LOGIN} replace />;
+    }
+
     return (
       <LoginPage
+        notice={session.reason === 'expired' ? 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.' : ''}
         onLogin={async (username, password) => {
           // Keep the login screen up after sign-in until it has played its success beat.
           setHoldingLogin(true);

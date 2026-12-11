@@ -13,10 +13,12 @@ const EMPTY_FORM = {
     ...Object.fromEntries(ORGAN_FIELDS.flatMap(([key]) => [[key, ''], [notesKey(key), '']])),
 };
 
+/** Chuyển giá trị chuỗi từ ô nhập sang Number; trả về null nếu rỗng/chưa nhập. */
 function optionalNumber(value) {
     return value === '' || value === null || value === undefined ? null : Number(value);
 }
 
+/** Chuyển dữ liệu chi tiết lượt khám từ API trả về thành object form để đổ lên UI. */
 function formFromResponse(data) {
     const findings = Object.fromEntries(ORGAN_FIELDS.flatMap(([key]) => [[key, ''], [notesKey(key), '']]));
     findings.organExam = data?.organFinding ?? '';
@@ -34,35 +36,42 @@ function formFromResponse(data) {
     };
 }
 
-/** Compares values as the inputs show them, so a loaded number and its typed text are equal. */
-/** The page message for client errors: the diagnosis message when it is the only error, otherwise MSG.CHECK_FIELDS. */
+/** So sánh giá trị theo cách ô nhập hiển thị, để số đã tải và chữ đã gõ của nó được coi là bằng nhau. */
+/** Thông báo cấp trang cho lỗi phía client: thông báo chẩn đoán nếu đó là lỗi duy nhất, ngược lại là MSG.CHECK_FIELDS. */
+/** Xác định thông báo lỗi tổng của trang khi validate form thất bại. */
 function pageErrorFor(errors) {
     const keys = Object.keys(errors);
     if (!keys.length) return '';
     return keys.length === 1 && errors.preliminaryDiagnosis ? errors.preliminaryDiagnosis : MSG.CHECK_FIELDS;
 }
 
+/** So sánh form hiện tại với form đã lưu để phát hiện thay đổi chưa lưu. */
 function sameForm(left, right) {
     return Object.keys(EMPTY_FORM).every((key) => (key === 'diagnoses'
         ? JSON.stringify(left[key] ?? []) === JSON.stringify(right[key] ?? [])
         : String(left[key] ?? '') === String(right[key] ?? '')));
 }
 
-/** Starts loading the paraclinical service list; the order panel shows a failure itself. */
+/** Bắt đầu tải danh sách dịch vụ cận lâm sàng; nếu lỗi thì panel chỉ định tự hiện. */
+/** Bắt đầu tải trước danh mục dịch vụ cận lâm sàng; panel chỉ định sẽ tự xử lý nếu lỗi. */
 export function startServicesRequest() {
     const promise = visitApi.getParaclinicalServices();
     promise.catch(() => {});
     return { promise, at: Date.now() };
 }
 
+/**
+ * Custom Hook quản lý toàn bộ state và logic cho màn hình Khám lâm sàng:
+ * tải dữ liệu lượt khám, tìm kiếm ICD-10, validate và lưu hồ sơ khám, chuyển tab/phòng.
+ */
 export function useClinicalExamination() {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationVisit = location.state?.visit ?? null;
   const navigationQueueInfo = location.state?.queueInfo ?? null;
   const returnTab = location.state?.returnTab;
-  // The visit and the open tab are in the link (/doctor/clinical-examination/{visitId}/{tab}), so a reload or a
-  // shared link opens the same visit and tab. Older links carry the visit only in the navigation state.
+  // Lượt khám và tab đang mở nằm trong link (/doctor/clinical-examination/{visitId}/{tab}), nên tải lại trang hoặc
+  // mở link được chia sẻ vẫn ra đúng lượt khám và tab. Link cũ chỉ mang lượt khám trong state điều hướng.
   const { visitId: routeVisitId, section: routeSection } = useParams();
   const visitId = routeVisitId ?? location.state?.visitId ?? navigationVisit?.id ?? null;
   const activeSection = EXAMINATION_SECTIONS.includes(routeSection) ? routeSection : 'clinical';
@@ -74,7 +83,7 @@ export function useClinicalExamination() {
   const [savedForm, setSavedForm] = useState(initialForm);
   const [clinicalData, setClinicalData] = useState(null);
   const [loading, setLoading] = useState(Boolean(visitId));
-  // UC-48 EF-04: bumped to reload the visit details after the visit changed meanwhile.
+  // UC-48 EF-04: tăng giá trị này để tải lại thông tin lượt khám khi lượt khám vừa bị thay đổi.
   const [reloadKey, setReloadKey] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -82,14 +91,14 @@ export function useClinicalExamination() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [validationMode, setValidationMode] = useState(null);
   const [pendingLeave, setPendingLeave] = useState(null);
-  // UC-58 → UC-57, UC-60, UC-62: the slips are printed once the record is closed (PO 23/11/2026).
+  // UC-58 → UC-57, UC-60, UC-62: các phiếu được in khi bệnh án đã đóng (PO 23/11/2026).
   const [closure, setClosure] = useState(null);
   const [icdOptions, setIcdOptions] = useState([]);
   const [icdQuery, setIcdQuery] = useState('');
-  // The paraclinical service list starts loading with the page, so the order tab usually opens with it ready.
+  // Danh sách dịch vụ cận lâm sàng tải cùng lúc với trang, nên khi mở tab chỉ định thường đã có sẵn.
   const [servicesRequest, setServicesRequest] = useState(() => (visitId ? startServicesRequest() : null));
 
-  // An older link without the visit id moves to the visit's own link.
+  // Link cũ không có mã lượt khám thì chuyển sang link riêng của lượt khám.
   useEffect(() => {
       if (!routeVisitId && visitId) {
           navigate(clinicalExaminationPath(visitId), { replace: true, state: location.state });
@@ -135,7 +144,7 @@ export function useClinicalExamination() {
   const goToWaitingList = () => navigate(ROUTES.DOCTOR.WAITING_LIST, {
       state: returnTab ? { activeTab: returnTab } : undefined,
   });
-  // AF-06: MSG38 before leaving with unsaved changes; saved data stays on the server either way.
+  // AF-06: hiện MSG38 trước khi rời trang còn thay đổi chưa lưu; dữ liệu đã lưu vẫn nằm trên server.
   const returnToWaitingList = () => {
       if (dirty) setPendingLeave(() => goToWaitingList);
       else goToWaitingList();
@@ -163,7 +172,7 @@ export function useClinicalExamination() {
               setLoadError('');
           })
           .catch((error) => {
-              // EF-06 / EF-07 / EF-09: editing is not offered when the record cannot be opened.
+              // EF-06 / EF-07 / EF-09: không cho sửa khi không mở được bệnh án.
               if (error?.name !== 'AbortError') setLoadError(examinationErrorMessage(error));
           })
           .finally(() => {
@@ -210,6 +219,7 @@ export function useClinicalExamination() {
   const statusLabel = VISIT_STATUS_LABELS[visit?.status] ?? '—';
   const visitTypeLabel = visit?.doituongbnLoai === 'BHYT' ? 'Khám BHYT' : 'Khám dịch vụ';
 
+  /** Tạo payload JSON chuẩn từ dữ liệu form hiện tại để gửi lên API lưu khám lâm sàng. */
   const payload = (mode, nextStep = null) => ({
       mode, nextStep, reasonForVisit: form.reason,
       referralDiagnosis: form.referralSource === REFERRAL_HEALTH_FACILITY ? form.referralDiagnosis : null,
@@ -230,6 +240,7 @@ export function useClinicalExamination() {
       treatmentCarePerformed: null, version: clinicalData?.version ?? null,
   });
 
+  /** Validate form và gọi API lưu hồ sơ khám lâm sàng (nháp hoặc chính thức). */
   const save = async (mode, nextStep = null) => {
       const errors = validateExamination(form, mode, icdQuery);
       setFieldErrors(errors);
@@ -247,20 +258,22 @@ export function useClinicalExamination() {
           setClinicalData(saved);
           setForm(savedValues);
           setSavedForm(savedValues);
-          // MSG03 for an explicit save; opening the order or conclusion tab saves quietly, the tab shows it worked.
-          if (!nextStep) toast.success('Cập nhật hồ sơ khám lâm sàng thành công.');
+          // MSG03 khi bấm lưu; mở tab chỉ định hoặc kết luận thì lưu ngầm, tab mở ra là đã lưu được.
+          if (!nextStep) toast.success('Hồ sơ khám lâm sàng cập nhật thành công.');
       } catch (error) {
           setFieldErrors(fieldErrorsFromApi(error));
           setPageError(examinationErrorMessage(error));
-          // The next tab opened before the save finished: go back so the Doctor sees what to fix.
+          // Tab tiếp theo đã mở trước khi lưu xong: quay lại để bác sĩ thấy chỗ cần sửa.
           if (nextStep) setActiveSection('clinical', { replace: true });
       } finally {
           setSaving(false);
       }
   };
 
+  /** Lưu nhanh hồ sơ khám ở chế độ nháp (DRAFT). */
   const saveDraft = () => save('DRAFT');
 
+  /** Xóa lỗi form hiện tại và chuyển sang tab chuyển phòng khám. */
   const openTransfer = () => {
       setPageError('');
       setFieldErrors({});

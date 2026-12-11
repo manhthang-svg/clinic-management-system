@@ -38,7 +38,9 @@ import org.springframework.stereotype.Service;
  *   <li>VII: with a valid Doctor's token, every prescription is accepted (team decision 27/11/2026); the clinic's
  *       own checks before sending (BR-59-07, BR-59-11) are the only validation. With failure mode {@code REJECT}
  *       the first send of each prescription code is rejected with a sample error and a resend is accepted, so the
- *       team can demonstrate UC-91 and UC-92 (ASSUMPTION).</li>
+ *       team can demonstrate UC-91 and UC-92 (ASSUMPTION). With failure mode {@code NO_RESPONSE} a send is never
+ *       answered (UC-90 AF-02); sign-ins and adding or removing a Doctor still answer, so the send is reached
+ *       after a restart, when no token is kept (ASSUMPTION).</li>
  * </ul>
  * The real system keeps the facility's Doctors; this one is in memory, so after a restart it reloads them from the
  * clinic's own record of who was added ({@code staff_accounts.lienthong_added_at}), standing in for the remote side.
@@ -70,7 +72,7 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
     // BR-143: dang nhap co so
     @Override
     public SignIn signInFacility(String facilityLinkCode, char[] password) {
-        waitForAnswer();
+        waitForAnswer(false);
         if (blank(facilityLinkCode) || !passwordMatches(password, properties.facilityPassword())) {
             return new SignIn(null, List.of(WRONG_CREDENTIALS));
         }
@@ -80,7 +82,7 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
     // BR-143: them bac si vao co so
     @Override
     public Answer addPrescriber(String facilityToken, String prescriberLinkCode) {
-        waitForAnswer();
+        waitForAnswer(false);
         Session session = session(facilityToken, Kind.FACILITY);
         if (session == null) {
             return Answer.invalidToken();
@@ -95,7 +97,7 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
     // BR-143: go bac si khoi co so
     @Override
     public Answer removePrescriber(String facilityToken, String prescriberLinkCode) {
-        waitForAnswer();
+        waitForAnswer(false);
         Session session = session(facilityToken, Kind.FACILITY);
         if (session == null) {
             return Answer.invalidToken();
@@ -110,7 +112,7 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
     // UC-90 buoc 4: dang nhap bac si (BR-143)
     @Override
     public SignIn signInPrescriber(String prescriberLinkCode, String facilityLinkCode, char[] password) {
-        waitForAnswer();
+        waitForAnswer(false);
         if (blank(prescriberLinkCode) || blank(facilityLinkCode)
                 || !passwordMatches(password, properties.prescriberPassword())) {
             return new SignIn(null, List.of(WRONG_CREDENTIALS));
@@ -124,7 +126,7 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
     // UC-90 buoc 6: nhan don thuoc, chap nhan hoac tu choi (BR-47)
     @Override
     public Answer submit(String prescriberToken, byte[] prescriptionJson) {
-        waitForAnswer();
+        waitForAnswer(true);
         Session session = session(prescriberToken, Kind.PRESCRIBER);
         if (session == null) {
             return Answer.invalidToken();
@@ -208,10 +210,15 @@ public class SimulatedNationalPrescriptionSystemImpl implements NationalPrescrip
                 expected.getBytes(StandardCharsets.UTF_8));
     }
 
-    // UC-90 (AF-02): gia lap cham / khong tra loi (BR-47)
-    private void waitForAnswer() {
+    // UC-90 (AF-02): gia lap cham / khong tra loi; che do NO_RESPONSE chi ap dung cho lan gui don (BR-47)
+    /**
+     * Waits as long as the simulator takes to answer. No answer when the delay reaches the timeout (every call), or
+     * in {@code NO_RESPONSE} mode for a send only: UC-90 AF-02 is a send without an answer, and a sign-in that did
+     * not answer would end the request before the send.
+     */
+    private void waitForAnswer(boolean send) {
         Duration timeout = properties.timeout();
-        boolean noAnswer = properties.failureMode() == FailureMode.NO_RESPONSE
+        boolean noAnswer = send && properties.failureMode() == FailureMode.NO_RESPONSE
                 || properties.responseDelay().compareTo(timeout) >= 0;
         Duration wait = noAnswer ? min(properties.responseDelay(), timeout) : properties.responseDelay();
         if (!wait.isZero() && !wait.isNegative()) {

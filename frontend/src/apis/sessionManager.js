@@ -54,7 +54,7 @@ export class SessionManager {
             })
             .catch((error) => {
                 if (error instanceof ApiError && error.status === 401) {
-                    this.clear();
+                    this.clear({ expired: this.state.status === 'authenticated' });
                     return false;
                 }
                 throw error;
@@ -76,10 +76,10 @@ export class SessionManager {
         }
     }
     //clear(): xóa phiên ở FE
-    clear() {
+    clear({ expired = false } = {}) {
         this.cancelTimer();
         this.accessToken = null;
-        this.setState({ status: 'anonymous' });
+        this.setState(expired ? { status: 'anonymous', reason: 'expired' } : { status: 'anonymous' });
     }
     // accept(session): nhận phiên mới
     accept(session) {

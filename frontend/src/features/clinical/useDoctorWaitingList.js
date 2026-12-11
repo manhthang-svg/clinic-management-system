@@ -6,21 +6,21 @@ import { ApiError } from '../../apis/apiError';
 
 const REFRESH_MS = 10_000;
 
-// "Danh sách bệnh nhân" merges the waiting, in-examination and waiting-for-paraclinical visits;
-// a visit leaves it once it is waiting for the conclusion.
+// "Danh sách bệnh nhân" gộp các lượt Chờ khám, Đang khám và Chờ cận lâm sàng;
+// lượt khám rời danh sách khi chuyển sang chờ kết luận.
 const TABS = [
     { id: 'patients', apiValue: 'PATIENT_LIST', countKeys: ['waitingCount', 'inExaminationCount', 'waitingParaclinicalCount'], label: 'Danh sách bệnh nhân' },
     { id: 'conclusion', apiValue: 'WAITING_CONCLUSION', countKeys: ['waitingConclusionCount'], label: 'Chờ kết luận' },
     { id: 'skipped', apiValue: 'SKIPPED', countKeys: ['skippedCount'], label: 'Vắng mặt' },
 ];
 
-// Older navigation state may still name the former "Chờ khám" / "Đang khám" tabs.
+// State điều hướng cũ có thể vẫn ghi tên tab cũ "Chờ khám" / "Đang khám".
 function resolveTab(tabId) {
     if (tabId === 'waiting' || tabId === 'in-examination') return 'patients';
     return TABS.some(({ id }) => id === tabId) ? tabId : 'patients';
 }
 
-// The examination opens for editing while in the room, and read-only while the patient is away for paraclinical services.
+// Phiếu khám mở để sửa khi bệnh nhân ở trong phòng, và chỉ xem khi bệnh nhân đang đi làm cận lâm sàng.
 const OPENABLE_STATUSES = ['IN_EXAMINATION', 'WAITING_PARACLINICAL'];
 
 export function canOpenExamination(visit) {
@@ -53,7 +53,7 @@ export function formatDateTime(value) {
     ];
 }
 
-/** Maps a failed queue load or call action to its message; NOT_FOUND and unexpected errors show MSG80. */
+/** Đổi lỗi tải hàng chờ hoặc lỗi gọi bệnh nhân thành thông báo; NOT_FOUND và lỗi không lường trước hiện MSG80. */
 function queueErrorMessage(error) {
     const code = error?.errorResponse?.code;
     if (code === 'ROOM_ASSIGNMENT_REQUIRED') return MSG99;
@@ -111,7 +111,7 @@ export function useDoctorWaitingList({ initialTab, loadProfile, visitApi }) {
           const pageData = response?.visits;
           const queueRows = Array.isArray(pageData?.content) ? pageData.content : [];
           setVisits(queueRows);
-          // An older backend exposes the actual queue head on its unfiltered first page.
+          // Backend bản cũ trả người đứng đầu hàng chờ ở trang đầu tiên không lọc.
           const legacyQueueHead = activeTab === 'patients' && page === 1 && !search.trim()
               && priority === 'ALL' && visitType === 'ALL'
               ? queueRows.find((visit) => visit.status === 'WAITING' && !visit.isSkipped)?.id
@@ -230,7 +230,7 @@ export function useDoctorWaitingList({ initialTab, loadProfile, visitApi }) {
   const roomName = queueInfo?.roomName || profile?.roomName;
   const filtersActive = search.trim() !== '' || priority !== 'ALL' || visitType !== 'ALL'
       || (activeTab === 'skipped' && interruptedStage !== 'ALL');
-  // A first load that failed has no list to call empty; EF-02 shows only the error then.
+  // Lần tải đầu bị lỗi thì không có danh sách để báo rỗng; khi đó EF-02 chỉ hiện lỗi.
   const showEmptyState = rows.length === 0 && !(loadError && !lastUpdated);
   const actionsBlocked = queueInfo?.onDuty === false;
 

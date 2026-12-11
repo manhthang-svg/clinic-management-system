@@ -149,7 +149,9 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
                 .toList();
         requireIcd10Diagnosis(request, diagnoses, examinationDay);
         Icd10 icd10 = diagnoses.isEmpty() ? null : diagnoses.getFirst();
-        Map<String, Object> oldValues = auditValues(context.visit(), examination);
+        VitalSign previousVital = vitalSignRepository.findByMedicalRecordIdAndIsInitialTrue(record.getId())
+                .orElse(null);
+        Map<String, Object> oldValues = auditValues(context.visit(), examination, previousVital);
 
         context.visit().updateReasonForVisit(normalize(request.reasonForVisit()), now);
         context.visit().updateReferralDiagnosis(referralDiagnosis, now);
@@ -168,13 +170,13 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
                         ids.next(), now, examination, diagnoses.get(index).getMaicd(),
                         diagnoses.get(index).getTenicd(), (short) (index + 1)))
                 .toList());
-        replaceInitialVitalSign(record, principal.accountId(), request.vitalSigns(), now);
+        VitalSign savedVital = replaceInitialVitalSign(record, principal.accountId(), request.vitalSigns(), now);
 
         visitRepository.save(context.visit());
         ClinicalExamination saved = examinationRepository.saveAndFlush(examination);
         auditLogService.recordEntityChange(
                 principal.accountId(), saved.getId(), AuditLogAction.UPDATE, EXAMINATION_AUDIT_ENTITY,
-                oldValues, auditValues(context.visit(), saved), now);
+                oldValues, auditValues(context.visit(), saved, savedVital), now);
         return toResponse(context, record, saved);
     }
 
@@ -296,6 +298,7 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
         if (!room.getId().equals(visit.getRoomId()) || !doctor.getId().equals(visit.getDoctorAccountId())) {
             throw new AppException(ErrorCode.ACCESS_DENIED);
         }
+        medicalRecordRepository.findByVisitId(visitId).ifPresent(ClinicalExaminationServiceImpl::requireOpen);
         if (visit.isSkipped() || !allowedStatuses.contains(visit.getStatus())) {
             throw new AppException(ErrorCode.VISIT_NOT_IN_EXAMINATION);
         }
@@ -368,15 +371,16 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
     }
 
     // UC-47 buoc 5 (EF-01): kiem tra sinh hieu (BR-98)
+    // Nguon khoang: ricu concept dictionary (Bennett et al., GigaScience 2023, doi:10.1093/gigascience/giad041)
     private static void validateVitalSigns(VitalSignRequest value) {
         if (value == null || !hasVitalValue(value)) throw new AppException(ErrorCode.VITAL_SIGNS_REQUIRED);
-        if (!between(value.pulse(), 20, 250)
-                || !between(value.temperature(), new BigDecimal("30.0"), new BigDecimal("45.0"))
-                || !between(value.respiratoryRate(), 5, 80)
-                || !between(value.systolicBloodPressure(), 50, 300)
-                || !between(value.diastolicBloodPressure(), 20, 200)
-                || !between(value.weight(), new BigDecimal("0.5"), new BigDecimal("300"))
-                || !between(value.height(), new BigDecimal("30"), new BigDecimal("250"))
+        if (!between(value.pulse(), 0, 300)
+                || !between(value.temperature(), new BigDecimal("32.0"), new BigDecimal("42.0"))
+                || !between(value.respiratoryRate(), 0, 120)
+                || !between(value.systolicBloodPressure(), 0, 300)
+                || !between(value.diastolicBloodPressure(), 0, 200)
+                || !between(value.weight(), new BigDecimal("1"), new BigDecimal("500"))
+                || !between(value.height(), new BigDecimal("10"), new BigDecimal("230"))
                 || !between(value.spo2(), 50, 100)
                 || (value.systolicBloodPressure() != null && value.diastolicBloodPressure() != null
                     && value.diastolicBloodPressure() >= value.systolicBloodPressure())) {
@@ -405,12 +409,12 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
     }
 
     // UC-47 buoc 5: luu sinh hieu lan dau (BR-98)
-    private void replaceInitialVitalSign(
+    private VitalSign replaceInitialVitalSign(
             MedicalRecord record, UUID doctorId, VitalSignRequest value, Instant now) {
         vitalSignRepository.findByMedicalRecordIdAndIsInitialTrue(record.getId())
                 .ifPresent(vitalSignRepository::delete);
         vitalSignRepository.flush();
-        vitalSignRepository.save(new VitalSign(
+        return vitalSignRepository.save(new VitalSign(
                 ids.next(), now, record.getId(), true, value.pulse(), value.temperature(),
                 value.respiratoryRate(), value.systolicBloodPressure(), value.diastolicBloodPressure(),
                 value.weight(), value.height(), value.spo2(), value.measuredAt() == null ? now : value.measuredAt(),
@@ -461,7 +465,7 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
     }
 
     // UC-47 buoc 5: gia tri de ghi log (BR-42)
-    private static Map<String, Object> auditValues(Visit visit, ClinicalExamination examination) {
+    private static Map<String, Object> auditValues(Visit visit, ClinicalExamination examination, VitalSign vital) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("reasonForVisit", visit.getLydovaovien());
         values.put("referralDiagnosis", visit.getChandoancuanoigioithieu());
@@ -471,6 +475,14 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
         values.put("preliminaryDiagnosis", examination.getChandoansobo());
         values.put("preliminaryDiagnosisIcd10Code", examination.getKhambenhChandoanvaovienmaicd());
         values.put("treatmentCarePerformed", examination.getTreatmentCarePerformed());
+        values.put("pulse", vital == null ? null : vital.getMach());
+        values.put("temperature", vital == null ? null : vital.getNhietdo());
+        values.put("respiratoryRate", vital == null ? null : vital.getNhiptho());
+        values.put("systolicBloodPressure", vital == null ? null : vital.getHuyetapTamthu());
+        values.put("diastolicBloodPressure", vital == null ? null : vital.getHuyetapTamtruong());
+        values.put("weight", vital == null ? null : vital.getCannang());
+        values.put("height", vital == null ? null : vital.getChieucao());
+        values.put("spo2", vital == null ? null : vital.getSpo2());
         return values;
     }
 

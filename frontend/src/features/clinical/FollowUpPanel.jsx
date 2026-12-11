@@ -3,7 +3,7 @@ import { CalendarDays, LoaderCircle, Mail, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import defaultVisitApi from '../visits/visitApi';
 import { BUTTON } from './clinicalData';
-import { ADVICE_MAX, EMPTY_FOLLOW_UP, FOLLOW_UP_MSG, FOLLOW_UP_STATUS, followUpError, formFromResponse, reminderNotice, sameFollowUp, shortDate, toPayload, validateFollowUp } from './useFollowUpForm';
+import { ADVICE_MAX, EMPTY_FOLLOW_UP, FOLLOW_UP_MSG, FOLLOW_UP_STATUS, followUpError, formFromResponse, reminderNotice, sameFollowUp, toPayload, validateFollowUp } from './useFollowUpForm';
 
 const inputClass = 'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50';
 
@@ -117,17 +117,31 @@ export function FollowUpPanel({ visitId, api = defaultVisitApi }) {
             onSubmit={(event) => { event.preventDefault(); void submit(); }}
             className="space-y-3"
         >
-            {!data?.conclusionSaved && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.CONCLUSION_REQUIRED}</p>}
+            <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h2 className="text-sm font-bold">Chẩn đoán (theo kết luận)</h2>
+                {data?.diagnoses?.length > 0 ? (
+                    <ul className="flex flex-wrap gap-2">
+                        {data.diagnoses.map((item, index) => (
+                            <li key={item.code} className={`rounded-md border px-2 py-1 text-xs ${index === 0 ? 'border-teal-200 bg-teal-50 text-teal-800' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+                                <strong>{item.code}</strong> {item.name}{index === 0 && ' (bệnh chính)'}
+                            </li>
+                        ))}
+                    </ul>
+                ) : <p className="text-xs text-slate-700">—</p>}
+            </section>
+
+            {!data?.conclusionSaved &&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.CONCLUSION_REQUIRED}</p>}
             {!scheduled && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.NOT_SCHEDULED}</p>}
 
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <h2 className="flex items-center gap-2 text-base font-bold"><CalendarDays aria-hidden="true" className="h-4 w-4 text-teal-600" />Hẹn tái khám</h2>
-                        <p className="mt-0.5 text-xs text-slate-600">
-                            Ngày khám {shortDate(data?.visitDate)}
-                            {appointment && <> · Số giấy hẹn <strong className="font-mono text-slate-900">{appointment.slipNumber}</strong> · {FOLLOW_UP_STATUS[appointment.status] ?? appointment.status}</>}
-                        </p>
+                        {appointment && (
+                            <p className="mt-0.5 text-xs text-slate-600">
+                                Số giấy hẹn <strong className="font-mono text-slate-900">{appointment.slipNumber}</strong> · {FOLLOW_UP_STATUS[appointment.status] ?? appointment.status}
+                            </p>
+                        )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         {editable && (
@@ -158,13 +172,6 @@ export function FollowUpPanel({ visitId, api = defaultVisitApi }) {
                         <Mail aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600" />
                         {reminder}
                     </p>
-                )}
-
-                {data?.diagnoses?.length > 0 && (
-                    <div className="text-xs">
-                        <span className="font-semibold text-slate-500">Chẩn đoán (theo kết luận):</span>{' '}
-                        {data.diagnoses.map((item) => `${item.code} ${item.name}`).join('; ')}
-                    </div>
                 )}
 
                 <div className="grid gap-4 md:grid-cols-[16rem_1fr]">

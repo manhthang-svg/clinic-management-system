@@ -170,12 +170,6 @@ const NAV_ITEMS = {
       path: '/receptionist/patients',
     },
     {
-      id: 'appointments',
-      label: 'Lịch khám',
-      iconName: 'CalendarDays',
-      path: '/receptionist/appointments',
-    },
-    {
       id: 'room-queue',
       label: 'Hàng đợi phòng khám',
       iconName: 'DoorOpen',
