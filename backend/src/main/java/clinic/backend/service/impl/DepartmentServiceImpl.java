@@ -423,7 +423,6 @@ public class DepartmentServiceImpl implements DepartmentService {
         Instant now = clock.instant();
         boolean active = request.getActive() == null ? department.isActive() : request.getActive();
 
-        // RỦI RO 4: Kiểm tra và ngưng hoạt động toàn bộ phòng con khi khóa chuyên khoa
         if (department.isActive() && !active) {
             validateDepartmentDeactivation(department);
             deactivateRoomsOfDepartment(department.getId(), now);
@@ -472,7 +471,6 @@ public class DepartmentServiceImpl implements DepartmentService {
         Instant now = clock.instant();
         boolean nextActive = !department.isActive();
 
-        // RỦI RO 4: Kiểm tra và ngưng hoạt động toàn bộ phòng con khi khóa chuyên khoa
         if (department.isActive() && !nextActive) {
             validateDepartmentDeactivation(department);
             deactivateRoomsOfDepartment(department.getId(), now);

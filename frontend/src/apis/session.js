@@ -9,6 +9,7 @@ const authClient = new ApiClient({ baseUrl: environment.apiBaseUrl });
 export const sessionManager = new SessionManager({ api: createAuthApi(authClient) });
 
 /** API client for authenticated endpoints. */
+// lay vao dua vao apiclient
 export const apiClient = new ApiClient({
     baseUrl: environment.apiBaseUrl,
     accessTokenProvider: sessionManager.getAccessToken,

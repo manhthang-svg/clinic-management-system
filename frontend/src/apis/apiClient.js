@@ -1,12 +1,14 @@
 import { ApiError } from './apiError';
 import { isApiResponse, isErrorResponse } from './apiResponse';
 
+// chan duong dan sai 
 function assertRelativeApiPath(path) {
     if (!path.startsWith('/') || path.startsWith('//')) {
         throw new Error('API request paths must be root-relative.');
     }
 }
 
+// doc response be 
 async function parseErrorResponse(response) {
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('json')) {
@@ -20,7 +22,7 @@ async function parseErrorResponse(response) {
         return undefined;
     }
 }
-
+// tao class api client
 export class ApiClient {
     baseUrl;
     accessTokenProvider;
@@ -36,9 +38,11 @@ export class ApiClient {
         this.onUnauthorized = configuration.onUnauthorized ?? null;
     }
     async request(path, options = {}) {
+        // kiem tra duong dan 
         assertRelativeApiPath(path);
         const headers = new Headers(options.headers);
         headers.set('Accept', 'application/json');
+        // chuan bi body
         let body;
         if (typeof FormData !== 'undefined' && options.body instanceof FormData) {
             // multipart (upload anh): trinh duyet tu dat Content-Type kem boundary
@@ -48,10 +52,12 @@ export class ApiClient {
             headers.set('Content-Type', 'application/json');
             body = JSON.stringify(options.body);
         }
+        // gan token
         const accessToken = await this.accessTokenProvider?.();
         if (accessToken && !headers.has('Authorization')) {
             headers.set('Authorization', `Bearer ${accessToken}`);
         }
+        // gui request
         let response;
         try {
             response = await this.fetchImplementation(`${this.baseUrl}${path}`, {
@@ -69,6 +75,7 @@ export class ApiClient {
             }
             throw new ApiError('Unable to reach the API.', { cause });
         }
+        // lay loi 4xx 5xx
         if (!response.ok) {
             if (response.status === 401 && this.onUnauthorized) {
                 this.onUnauthorized();
@@ -79,6 +86,7 @@ export class ApiClient {
                 errorResponse,
             });
         }
+        // thanh cong
         if (response.status === 204) {
             return undefined;
         }
@@ -106,6 +114,8 @@ export class ApiClient {
      * returns the body as a Blob with the file name taken from Content-Disposition and SHA-256 header if present. An optional {@code body} is sent
      * as JSON (UC-53 keeps the export purpose and recipient out of the URL).
      */
+
+    // danh cho UC tai PDF va XML
     async download(path, options = {}) {
         assertRelativeApiPath(path);
         const headers = new Headers(options.headers);
@@ -155,6 +165,7 @@ export class ApiClient {
     }
 }
 
+//lay ten file tu header
 /** The file name of a Content-Disposition header (RFC 6266 filename* first), or null. */
 export function fileNameOf(contentDisposition) {
     if (!contentDisposition) return null;

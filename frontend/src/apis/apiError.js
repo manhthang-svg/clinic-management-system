@@ -1,3 +1,5 @@
+// khuon loi chung
+
 export class ApiError extends Error {
     status;
     errorResponse;
