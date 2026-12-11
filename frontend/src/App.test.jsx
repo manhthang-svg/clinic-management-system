@@ -1,8 +1,9 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './apis/apiError';
+import { apiClient } from './apis/session';
 import { SessionManager } from './apis/sessionManager';
 import { App } from './App';
 
@@ -159,6 +160,18 @@ describe('App', () => {
         expect(accountApi.updateProfile).toHaveBeenCalledWith('0912345678', 'an@clinic.test');
     });
     it('forces a password change first and drops the restriction afterwards', async () => {
+        vi.spyOn(apiClient, 'request').mockImplementation(async (path) => {
+            if (path === '/me/profile') return { fullName: 'Nguyễn An' };
+            if (path.startsWith('/visits/doctor-queue?')) {
+                return {
+                    visits: {
+                        content: [],
+                        page: { number: 0, size: 10, totalElements: 0, totalPages: 0 },
+                    },
+                };
+            }
+            throw new Error(`Unexpected API request: ${path}`);
+        });
         const sessionManager = manager({
             refresh: vi
                 .fn()
@@ -184,12 +197,13 @@ describe('App', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('Bạn phải đổi mật khẩu trước khi tiếp tục.');
         expect(screen.getByRole('heading', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Đổi mật khẩu' })).toBeInTheDocument();
-        await userEvent.type(screen.getByLabelText('Mật khẩu hiện tại'), 'temporary-pass');
-        await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'brand-new-password');
-        await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'brand-new-password');
+        fireEvent.change(screen.getByLabelText('Mật khẩu hiện tại'), { target: { value: 'temporary-pass' } });
+        fireEvent.change(screen.getByLabelText('Mật khẩu mới'), { target: { value: 'brand-new-password' } });
+        fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), { target: { value: 'brand-new-password' } });
         await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
         expect(accountApi.changePassword).toHaveBeenCalledWith('temporary-pass', 'brand-new-password');
         expect(await screen.findByRole('status')).toHaveTextContent('Đổi mật khẩu thành công.');
+        expect(await screen.findByRole('heading', { name: 'Chưa có dữ liệu để hiển thị.' })).toBeInTheDocument();
         expect(screen.queryByRole('heading', { name: 'Đổi mật khẩu' })).not.toBeInTheDocument();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
