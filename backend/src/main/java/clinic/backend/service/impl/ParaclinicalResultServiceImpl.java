@@ -126,6 +126,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     @Override
     @Transactional(readOnly = true)
     public ParaclinicalResultResponse get(UUID technicianAccountId, UUID orderDetailId) {
+        //tim thoe dich vu
         ParaclinicalOrderDetail detail = findDetail(orderDetailId);
         if (technicianAccountId.equals(detail.getPerformerAccountId())) {
             return toResponse(load(detail), technicianAccountId);
@@ -413,7 +414,9 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     }
 
     // UC-67, UC-68: tai du lieu cua 1 chi tiet chi dinh
+    // thong tin chi tiet trong phieu
     private Context load(ParaclinicalOrderDetail detail) {
+
         MedicalService service = medicalServiceRepository.findById(detail.getServiceId())
                 .orElseThrow(() -> new AppException(ErrorCode.SERVICE_NOT_FOUND));
         ParaclinicalOrder order = detail.getOrder();

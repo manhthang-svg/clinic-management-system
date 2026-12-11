@@ -75,11 +75,13 @@ export class SessionManager {
             this.clear();
         }
     }
+    //clear(): xóa phiên ở FE
     clear({ expired = false } = {}) {
         this.cancelTimer();
         this.accessToken = null;
         this.setState(expired ? { status: 'anonymous', reason: 'expired' } : { status: 'anonymous' });
     }
+    // accept(session): nhận phiên mới
     accept(session) {
         this.accessToken = session.accessToken;
         this.setState({
@@ -89,6 +91,7 @@ export class SessionManager {
         });
         this.scheduleRefresh(Date.parse(session.expiresAt));
     }
+    //scheduleRefresh(expiresAtMs): hẹn giờ tự gia hạn
     scheduleRefresh(expiresAtMs) {
         this.cancelTimer();
         const delay = Math.max(expiresAtMs - this.now() - REFRESH_MARGIN_MS, 0);
