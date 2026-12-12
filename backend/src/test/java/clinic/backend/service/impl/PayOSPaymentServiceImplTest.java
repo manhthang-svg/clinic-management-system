@@ -22,6 +22,8 @@ import clinic.backend.repository.VisitRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -95,8 +97,12 @@ class PayOSPaymentServiceImplTest {
         verify(paymentCompletionService, never()).completePaidReceipt(any(), any());
     }
 
-    @Test
-    void completesTheReceiptWhenPayOSConfirmsThePayment() throws Exception {
+    @ParameterizedTest(name = "PayOS callback retains cashier when present: {0}")
+    @ValueSource(booleans = {true, false})
+    void completesTheReceiptWhenPayOSConfirmsThePayment(boolean hasCashier) throws Exception {
+        if (hasCashier) {
+            payment.assignPayOSCashier(CASHIER_ID);
+        }
         stubReceiptLookup();
         PaymentLink link = mock(PaymentLink.class);
         when(link.getStatus()).thenReturn(PaymentLinkStatus.PAID);
@@ -105,6 +111,8 @@ class PayOSPaymentServiceImplTest {
         service.confirmPayOSResult(new ConfirmPayOSResultRequest(ORDER_CODE, null, null, false));
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(payment.getCashierAccountId()).isEqualTo(hasCashier ? CASHIER_ID : null);
+        // The callback is a system event even when the receipt belongs to a Cashier.
         verify(paymentCompletionService).completePaidReceipt(payment, null);
     }
 

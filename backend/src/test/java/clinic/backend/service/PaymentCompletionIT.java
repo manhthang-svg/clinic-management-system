@@ -9,6 +9,8 @@ import clinic.backend.entity.Payment;
 import clinic.backend.repository.PaymentRepository;
 import clinic.backend.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
@@ -16,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A receipt confirmed by PayOS has no cashier; completing it must still write its audit row. */
+/** UC-71/UC-73: PayOS keeps the QR Cashier; its callback audit remains a system action. */
 @Sql("/db/iteration1-schema-fixture.sql")
 class PaymentCompletionIT extends PostgresIntegrationTest {
 
@@ -38,8 +40,10 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
     @Autowired
     private Clock clock;
 
-    @Test
-    void completesAReceiptConfirmedByPayOSWithoutACashier() {
+    @ParameterizedTest(name = "PayOS completion retains cashier when present: {0}")
+    @ValueSource(booleans = {true, false})
+    void completesAReceiptConfirmedByPayOSWithOrWithoutALegacyCashier(boolean hasCashier) {
+        UUID cashier = hasCashier ? insertCashier() : null;
         UUID visit = UUID.randomUUID();
         UUID patient = jdbc.queryForObject("select id from patients where mabenhnhan = 'BN00000003'", UUID.class);
         jdbc.update("""
@@ -58,13 +62,18 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
 
         transactionTemplate.executeWithoutResult(status -> {
             Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-            payment.markAsPaidByPayOS("PT-PAYOS-1", null);
+            if (cashier != null) {
+                payment.assignPayOSCashier(cashier);
+            }
+            payment.markAsPaidByPayOS("PT-PAYOS-1", cashier);
             paymentRepository.save(payment);
             service.completePaidReceipt(payment, null);
         });
 
         assertThat(jdbc.queryForObject("select status from payments where id = ?", String.class, paymentId))
                 .isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("select cashier_account_id from payments where id = ?", UUID.class, paymentId))
+                .isEqualTo(cashier);
         assertThat(jdbc.queryForObject("select status from visits where id = ?", String.class, visit))
                 .isEqualTo("WAITING");
         // I1-D48: the unpaid visit had no queue number; paying issues one.
@@ -81,6 +90,7 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
     /** UC-73: the history finds a paid receipt by part of the patient code, page by page, and totals it. */
     @Test
     void historySearchesPaidReceiptsByKeyword() {
+        UUID cashier = insertCashier();
         UUID visit = UUID.randomUUID();
         UUID patient = jdbc.queryForObject("select id from patients where mabenhnhan = 'BN00000003'", UUID.class);
         jdbc.update("""
@@ -98,7 +108,8 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
                 """, paymentId, visit);
         transactionTemplate.executeWithoutResult(status -> {
             Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-            payment.markAsPaidByPayOS("PT-HISTORY-1", null);
+            payment.assignPayOSCashier(cashier);
+            payment.markAsPaidByPayOS("PT-HISTORY-1", cashier);
             paymentRepository.save(payment);
         });
         java.time.Instant from = java.time.Instant.now().minus(java.time.Duration.ofDays(1));
@@ -111,11 +122,32 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
         var byPatient = paymentRepository.history(statuses, null, null, null, from, to, "bn0000000", firstPage);
         var none = paymentRepository.history(statuses, null, null, null, from, to, "khong-co-phieu", firstPage);
         var totals = paymentRepository.historyTotals(null, null, null, from, to, "pt-history");
+        var mine = paymentRepository.history(statuses, null, null, cashier, from, to, "history-1", firstPage);
+        var mineTotals = paymentRepository.historyTotals(null, null, cashier, from, to, "pt-history");
+        UUID otherCashier = UUID.randomUUID();
+        var others = paymentRepository.history(statuses, null, null, otherCashier, from, to, "history-1", firstPage);
+        var othersTotals = paymentRepository.historyTotals(null, null, otherCashier, from, to, "pt-history");
 
         assertThat(found.getContent()).extracting(Payment::getId).containsExactly(paymentId);
         assertThat(byPatient.getContent()).extracting(Payment::getId).contains(paymentId);
         assertThat(none.getTotalElements()).isZero();
         assertThat(totals).hasSize(1);
         assertThat(totals.getFirst().getTotal()).isEqualByComparingTo("150000");
+        assertThat(mine.getContent()).extracting(Payment::getId).containsExactly(paymentId);
+        assertThat(mineTotals).hasSize(1);
+        assertThat(mineTotals.getFirst().getTotal()).isEqualByComparingTo("150000");
+        assertThat(others.getTotalElements()).isZero();
+        assertThat(othersTotals).isEmpty();
+    }
+
+    private UUID insertCashier() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into staff_accounts (id, username, password_hash, full_name, role, status,
+                    password_change_required, failed_login_attempts, created_at, updated_at, version)
+                values (?, ?, '{bcrypt}test-fixture', 'Thu ngân PayOS', 'CASHIER', 'ACTIVE',
+                    false, 0, now(), now(), 0)
+                """, id, "cashier-" + id);
+        return id;
     }
 }
