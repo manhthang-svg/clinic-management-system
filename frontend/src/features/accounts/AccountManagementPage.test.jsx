@@ -132,9 +132,9 @@ describe('AccountManagementPage backend integration surface', () => {
   });
 
   it.each([
-    [`/admin/accounts/${STAFF_ID}/edit`, 'Chỉnh sửa tài khoản'],
-    [`/admin/accounts/${STAFF_ID}/assign-role`, 'Đổi vai trò'],
-  ])('does not open %s directly for a locked account', async (path, blockedHeading) => {
+    [`/admin/accounts/${STAFF_ID}/edit`, 'Cập nhật thông tin tài khoản'],
+    [`/admin/accounts/${STAFF_ID}/assign-role`, 'Phân quyền tài khoản'],
+  ])('opens %s for a locked account', async (path, heading) => {
     const locked = {
       ...staff,
       status: 'LOCKED',
@@ -144,8 +144,24 @@ describe('AccountManagementPage backend integration surface', () => {
 
     renderPage(path, api);
 
-    expect(await screen.findByRole('heading', { name: 'Chi tiết tài khoản' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: blockedHeading })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Chi tiết tài khoản' })).not.toBeInTheDocument();
+  });
+
+  it('resets the password of a locked account without unlocking it', async () => {
+    const locked = { ...staff, status: 'LOCKED', allowedActions: { ...staff.allowedActions, lock: false, unlock: true } };
+    const api = accountApi({ detail: vi.fn().mockResolvedValue(locked), unlock: vi.fn() });
+    const user = userEvent.setup();
+    renderPage(`/admin/accounts/${STAFF_ID}`, api);
+
+    await user.click(await screen.findByRole('button', { name: 'Đặt lại mật khẩu' }));
+    const form = screen.getByRole('dialog', { name: 'Đặt lại mật khẩu' });
+    await user.click(within(form).getByRole('button', { name: 'Đặt lại mật khẩu' }));
+    const confirm = screen.getByText(/Bạn có chắc muốn đặt lại mật khẩu cho Nguyễn An/).closest('[role="dialog"]');
+    await user.click(within(confirm).getByRole('button', { name: 'Đặt lại mật khẩu' }));
+
+    await waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith(STAFF_ID, expect.objectContaining({ expectedVersion: 2 })));
+    expect(api.unlock).not.toHaveBeenCalled();
   });
 
   it('resets a password from a dialog over the detail, using backend-generated mode by default', async () => {

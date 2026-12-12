@@ -244,8 +244,8 @@ export function AccountManagementPage({
       <section role="status" className={statusBox}>Đang tải hồ sơ…</section>
     );
   } else if (selected && view.name !== "detail") {
-    // Tài khoản bị khóa không sửa/đổi vai trò được; Admin và chính mình không sửa ở đây.
-    const blocked = selected.status === "LOCKED" ||
+    // Admin và chính mình không sửa ở đây; tài khoản bị khóa vẫn sửa, đổi vai trò được (UC-08, UC-09 AF-05).
+    const blocked =
       (view.name === "edit" && (isSelf(selected) || selected.role === "ADMIN")) ||
       (view.name === "assign-role" && selected.role === "ADMIN");
     if (blocked) {
@@ -306,7 +306,7 @@ export function AccountManagementPage({
             }}
           />
         )}
-        {resetPasswordFor === selected.id && !isSelf(selected) && selected.status !== "LOCKED" && (
+        {resetPasswordFor === selected.id && !isSelf(selected) && (
           <AccountResetPasswordModal
             account={selected}
             onReset={(request) => resetPassword(selected, request)}

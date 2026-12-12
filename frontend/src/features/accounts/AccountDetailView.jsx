@@ -151,8 +151,7 @@ export function AccountDetailView({ account, loginEvents, changeHistory = [], hi
           {actions.update !== false && <button
             type="button"
             onClick={onEdit}
-            disabled={locked}
-            className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:bg-white"
+            className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <Pencil className="w-4 h-4" />
             Chỉnh sửa tài khoản
@@ -161,8 +160,7 @@ export function AccountDetailView({ account, loginEvents, changeHistory = [], hi
             <button
               type="button"
               onClick={onAssignRole}
-              disabled={locked}
-              className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:bg-white"
+              className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
             >
               <UserCog className="w-4 h-4" />
               Đổi vai trò
@@ -172,8 +170,7 @@ export function AccountDetailView({ account, loginEvents, changeHistory = [], hi
             <button
               type="button"
               onClick={onResetPassword}
-              disabled={locked}
-              className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-[#b56f08] bg-[#fff8e8] border border-[#f4d99f] rounded-xl hover:bg-[#fdf0d1] hover:border-[#edc978] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#fff8e8] disabled:hover:border-[#f4d99f]"
+              className="col-span-2 min-h-11 inline-flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold text-[#b56f08] bg-[#fff8e8] border border-[#f4d99f] rounded-xl hover:bg-[#fdf0d1] hover:border-[#edc978] transition-colors cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
               Đặt lại mật khẩu
@@ -196,15 +193,16 @@ export function AccountDetailView({ account, loginEvents, changeHistory = [], hi
         </div>
       </section>
 
+      {/* UC-08, UC-09 AF-05, UC-11 AF-03: vẫn sửa, đổi vai trò, đặt lại mật khẩu được nhưng tài khoản vẫn bị khóa. */}
       {locked && (
         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Tài khoản đang bị khóa. Hãy mở khóa tài khoản trước khi chỉnh sửa, đổi vai trò hoặc đặt lại mật khẩu.
+          Tài khoản đang bị khóa. Nhân viên chỉ đăng nhập được sau khi tài khoản được mở khóa.
         </div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
         <div className="space-y-5">
-          <SectionCard icon={User} title="Thông tin cá nhân" action={actions.update !== false ? <EditButton onClick={onEdit} disabled={locked} /> : null}>
+          <SectionCard icon={User} title="Thông tin cá nhân" action={actions.update !== false ? <EditButton onClick={onEdit} /> : null}>
             <InfoList rows={personalRows} />
           </SectionCard>
 
