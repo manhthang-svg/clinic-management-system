@@ -1,11 +1,11 @@
 import { Search } from 'lucide-react';
+import { RETENTION_CATEGORIES } from '../clinical/useConclusionForm';
 
+// The filter offers the same categories the Doctor picks when closing the record (BR-58-06, TT 33/2025 Phụ lục
+// dòng 40), so the value sent is one the server accepts.
 const RETENTION_CATEGORY_LABELS = {
   ALL: 'Tất cả loại lưu trữ',
-  STANDARD: 'Tiêu chuẩn (10 năm)',
-  CHRONIC: 'Bệnh mạn tính (15 năm)',
-  RESEARCH: 'Nghiên cứu khoa học (20 năm)',
-  PERMANENT: 'Lưu trữ vĩnh viễn',
+  ...Object.fromEntries(RETENTION_CATEGORIES),
 };
 
 export function ArchiveSearchForm({ category, fromDate, handleResetFilters, handleSearchSubmit, keyword, searchKeyword, setCategory, setFromDate, setKeyword, setPage, setToDate, toDate }) {

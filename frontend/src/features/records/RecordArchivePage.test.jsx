@@ -72,6 +72,27 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
     expect(screen.getByText('Nguyễn Văn Lưu Trữ')).toBeInTheDocument();
   });
 
+  it('filters by the retention categories the server accepts (BR-58-06)', async () => {
+    const user = userEvent.setup();
+    recordArchiveApi.searchArchives.mockResolvedValue({
+      content: mockArchives,
+      page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+    });
+    render(
+      <MemoryRouter>
+        <RecordArchivePage currentAdmin={{ fullName: 'Admin' }} />
+      </MemoryRouter>
+    );
+
+    const filter = await screen.findByDisplayValue('Tất cả loại lưu trữ');
+    expect([...filter.options].map((option) => option.value))
+      .toEqual(['ALL', 'STANDARD', 'WORK_ACCIDENT', 'TRAFFIC_ACCIDENT', 'PSYCHIATRIC']);
+    await user.selectOptions(filter, 'PSYCHIATRIC');
+
+    await waitFor(() => expect(recordArchiveApi.searchArchives).toHaveBeenLastCalledWith(
+      expect.objectContaining({ category: 'PSYCHIATRIC' })));
+  });
+
   it('disables download button for LIEN_THONG until facility name is entered, then downloads XML', async () => {
     const user = userEvent.setup();
     window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
