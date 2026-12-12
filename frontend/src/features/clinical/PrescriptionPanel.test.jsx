@@ -49,14 +49,20 @@ async function fillLine(user, { days = '7' } = {}) {
 }
 
 describe('PrescriptionPanel (UC-59)', () => {
-    it('shows only the conclusion diagnoses, without allergies or follow-up date', async () => {
+    it('shows the conclusion diagnoses and the recorded drug allergies for reference', async () => {
         render(<PrescriptionPanel visitId="v1" api={api()} />);
 
         expect(await screen.findByText(/bệnh chính/)).toBeInTheDocument();
-        expect(screen.queryByText('Penicillin')).not.toBeInTheDocument();
+        expect(screen.getByText('Dị ứng thuốc: Penicillin')).toBeInTheDocument();
         expect(screen.queryByText(/Ngày tái khám/)).not.toBeInTheDocument();
         expect(screen.getByText(/bệnh chính/)).toHaveTextContent('J02.9');
         expect(screen.getByText('Chưa có thuốc nào trong đơn.')).toBeInTheDocument();
+    });
+
+    it('says no drug allergy is recorded when the patient has none', async () => {
+        render(<PrescriptionPanel visitId="v1" api={api({ getPrescription: vi.fn().mockResolvedValue({ ...emptyPrescription, allergies: [] }) })} />);
+
+        expect(await screen.findByText('Chưa ghi nhận dị ứng thuốc')).toBeInTheDocument();
     });
 
     it('adds a medicine, works out the quantity and saves the prescription (steps 1-7, MSG03)', async () => {

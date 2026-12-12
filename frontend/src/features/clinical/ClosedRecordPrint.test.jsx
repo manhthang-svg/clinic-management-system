@@ -120,9 +120,9 @@ describe('In phiếu sau khi đóng hồ sơ (UC-57, UC-60, UC-62)', () => {
         const sheet = await within(dialog).findByRole('article', { name: 'Giấy hẹn khám lại' });
 
         expect(client.getFollowUpPrint).toHaveBeenCalledWith('a1', expect.any(AbortSignal));
-        // "Số:" is the facility's operating licence number, not the slip number.
+        // "Số:" in the header is the facility's operating licence number; the slip number has its own line (SRS 11.9).
         expect(sheet).toHaveTextContent('Số: 123/BYT-GPHĐ');
-        expect(sheet).not.toHaveTextContent('GH-DK0000000123');
+        expect(sheet).toHaveTextContent('Số giấy hẹn: GH-DK0000000123');
         expect(within(sheet).getByText('HC4010123456789', { exact: false })).toBeInTheDocument();
         expect(sheet).toHaveTextContent('Hạn sử dụng: Từ 01/01/2026 Đến 31/12/2026');
         expect(sheet).toHaveTextContent('Chẩn đoán: I10 – Tăng huyết áp vô căn');

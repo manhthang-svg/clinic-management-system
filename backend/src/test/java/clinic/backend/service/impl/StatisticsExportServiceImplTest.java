@@ -127,12 +127,12 @@ class StatisticsExportServiceImplTest {
         assertThat(file.fileName()).isEqualTo("bao-cao-thong-ke_2026-11-01_2026-11-02.xlsx");
         assertThat(file.contentType()).isEqualTo(StatisticsExportServiceImpl.CONTENT_TYPE);
         try (XSSFWorkbook workbook = open(file)) {
+            // one sheet per selected report and nothing else
             assertThat(sheetNames(workbook)).containsExactly(
-                    "Thông tin", "Lượt khám", "Bác sĩ", "Khoa - Phòng", "Cận lâm sàng", "Doanh thu", "Bệnh thường gặp");
-            Sheet cover = workbook.getSheet("Thông tin");
-            assertThat(cover.getRow(0).getCell(0).getStringCellValue()).isEqualTo("BÁO CÁO THỐNG KÊ");
-            assertThat(rowStartingWith(cover, "Từ ngày").getCell(1).getStringCellValue()).isEqualTo("01/11/2026");
-            assertThat(rowStartingWith(cover, "Thời điểm xuất").getCell(1).getStringCellValue()).isEqualTo("10:30 12/11/2026");
+                    "Lượt khám", "Bác sĩ", "Khoa - Phòng", "Cận lâm sàng", "Doanh thu", "Bệnh thường gặp");
+            Sheet visits = workbook.getSheet("Lượt khám");
+            assertThat(rowStartingWith(visits, "Từ ngày").getCell(1).getStringCellValue()).isEqualTo("01/11/2026");
+            assertThat(rowStartingWith(visits, "Đến ngày").getCell(1).getStringCellValue()).isEqualTo("02/11/2026");
         }
     }
 
@@ -142,7 +142,7 @@ class StatisticsExportServiceImplTest {
                 Set.of(StatisticsReport.VISITS, StatisticsReport.REVENUE, StatisticsReport.DIAGNOSES), null, null);
 
         try (XSSFWorkbook workbook = open(file)) {
-            assertThat(sheetNames(workbook)).containsExactly("Thông tin", "Lượt khám", "Doanh thu", "Bệnh thường gặp");
+            assertThat(sheetNames(workbook)).containsExactly("Lượt khám", "Doanh thu", "Bệnh thường gặp");
             Row visitDay = rowStartingWith(workbook.getSheet("Lượt khám"), "01/11/2026");
             assertThat(visitDay.getCell(1).getNumericCellValue()).isEqualTo(5);
             assertThat(rowStartingWith(workbook.getSheet("Lượt khám"), "Tổng").getCell(2).getNumericCellValue()).isEqualTo(4);

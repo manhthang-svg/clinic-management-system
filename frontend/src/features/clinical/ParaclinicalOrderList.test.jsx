@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -153,22 +153,29 @@ describe('ParaclinicalOrderList (BR-25, BR-41)', () => {
         expect(onCancelled).toHaveBeenCalledWith(result);
     });
 
-    it('explains why a service can no longer be cancelled', async () => {
+    it('closes the dialog, reloads the list and shows MSG30 when the service was paid meanwhile (UC-51 EF-02)', async () => {
         const user = userEvent.setup();
         const api = {
-            getParaclinicalOrders: vi.fn().mockResolvedValue(order([ultrasound])),
+            getParaclinicalOrders: vi.fn()
+                .mockResolvedValueOnce(order([ultrasound]))
+                .mockResolvedValueOnce(order([{ ...ultrasound, status: 'WAITING', cancellable: false }])),
             cancelParaclinicalService: vi.fn().mockRejectedValue(new ApiError('raw', {
                 status: 409, errorResponse: { code: 'PARACLINICAL_SERVICE_NOT_CANCELLABLE' },
             })),
         };
-        render(<ParaclinicalOrderList visitId="v1" api={api} />);
+        const onCancelled = vi.fn();
+        render(<ParaclinicalOrderList visitId="v1" api={api} onCancelled={onCancelled} />);
 
         await user.click(await screen.findByRole('button', { name: 'Hủy Siêu âm ổ bụng' }));
         await user.type(screen.getByLabelText('Lý do hủy *'), 'Bệnh nhân từ chối');
         await user.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
 
-        expect(await screen.findByRole('alert'))
-            .toHaveTextContent('Dịch vụ đã được thanh toán hoặc kỹ thuật viên đã tiếp nhận, không thể hủy.');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(toast.error).toHaveBeenCalledWith('Không thể hủy dịch vụ đã thanh toán hoặc đã được tiếp nhận.');
+        expect(api.getParaclinicalOrders).toHaveBeenCalledTimes(2);
+        expect(await screen.findByText('Chờ thực hiện')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Hủy Siêu âm ổ bụng' })).not.toBeInTheDocument();
+        expect(onCancelled).not.toHaveBeenCalled();
     });
 
     it('asks for a reason of at least five characters (BR-97)', async () => {

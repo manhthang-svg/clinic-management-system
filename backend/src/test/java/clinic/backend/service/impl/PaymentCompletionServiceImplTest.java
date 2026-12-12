@@ -344,7 +344,7 @@ class PaymentCompletionServiceImplTest {
         Payment payment = Payment.createParaclinicalFee(
                 UUID.randomUUID(), NOW, "HD2", VISIT_ID,
                 BigDecimal.valueOf(200000), BigDecimal.ZERO, BigDecimal.valueOf(200000));
-        payment.markAsPaidByPayOS("PT20261028-HD2");
+        payment.markAsPaidByPayOS("PT20261028-HD2", null);
         return payment;
     }
 

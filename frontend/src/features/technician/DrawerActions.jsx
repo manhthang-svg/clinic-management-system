@@ -1,6 +1,6 @@
 import { Eye, UserCheck, Play, SkipForward, Ban, CheckCircle2 } from 'lucide-react';
 
-export function DrawerActions({ canComplete, canManage, currentOrder, isCancelled, isCurrentRoomInProgress, isCurrentRoomSkipped, isCurrentRoomWaiting, onCheckInOrder, onClose, onCompleteOrder, onSkipOrder, onStartOrder }) {
+export function DrawerActions({ canComplete, canManage, currentOrder, isCancelled, isCurrentRoomInProgress, isCurrentRoomSkipped, isCurrentRoomWaiting, onCheckInOrder, onClose, onCompleteOrder, onReturnOrder, onSkipOrder, onStartOrder }) {
   return (
     <div className="p-4 sm:p-5 px-6 border-t border-slate-200 bg-slate-50/95 flex flex-wrap items-center justify-between gap-3 shrink-0">
       {!canManage && !canComplete ? (
@@ -78,6 +78,9 @@ export function DrawerActions({ canComplete, canManage, currentOrder, isCancelle
               </span>
             )}
 
+            {canComplete && isCurrentRoomInProgress && onReturnOrder && (
+              <button type="button" onClick={() => onReturnOrder(currentOrder)} className="px-5 py-2.5 border border-amber-300 rounded-xl text-amber-800 font-semibold">Trả về</button>
+            )}
             {canComplete && isCurrentRoomInProgress && onCompleteOrder && (
               <button
                 type="button"

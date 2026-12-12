@@ -9,6 +9,7 @@ import { ResultFilterBar } from './ResultFilterBar';
 import { ResultStatCards } from './ResultStatCards';
 import { ResultRoomHeader } from './ResultRoomHeader';
 import { useParaclinicalResultList } from './useParaclinicalResultList';
+import { RoomAssignmentNotice } from './RoomAssignmentNotice';
 
 /**
  * Màn hình Nhập kết quả & Quản lý kết luận CLS (ParaclinicalResultListPage)
@@ -47,6 +48,7 @@ export function ParaclinicalResultListPage() {
 
   return (
     <div className="space-y-6 w-full pb-10">
+      <RoomAssignmentNotice loading={roomsLoading || loading} hasRoom={Boolean(currentRoom)} canManage={canManage} />
       {/* 2. THANH THÔNG TIN PHÒNG MÁY (SUB-HEADER) */}
       <ResultRoomHeader
         activeTab={activeTab}

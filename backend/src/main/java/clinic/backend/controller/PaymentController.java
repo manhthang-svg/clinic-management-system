@@ -147,9 +147,10 @@ public class PaymentController {
     @PostMapping("/{paymentId}/payos-qr")
     @Operation(summary = "Tạo mã QR thanh toán PayOS")
     public ApiResponse<PaymentQrResponse> createQr(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID paymentId
     ) {
-        return ApiResponse.success(payOSPaymentService.createQr(paymentId));
+        return ApiResponse.success(payOSPaymentService.createQr(StaffPrincipal.from(jwt).accountId(), paymentId));
     }
 
     // UC-71 buoc 5: hoi lai PayOS trang thai thanh toan (moi 3 giay)

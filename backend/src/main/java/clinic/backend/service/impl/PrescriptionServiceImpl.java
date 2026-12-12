@@ -526,12 +526,12 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     // UC-91 buoc 3-4: lich su cac lan gui (BR-47)
+    // UC-91 AF-03, BR-35: chi doc, moi bac si xem duoc, ke ca khi ho so da dong (UC-52); vai tro khac bi chan o controller
     @Override
     @Transactional(readOnly = true)
     public List<PrescriptionResponse.Submission> submissions(StaffPrincipal principal, UUID prescriptionId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        guard.require(principal, visitId(prescription));
         return submissionViews(submissionRepository
                 .findAllByPrescriptionIdOrderByAttemptNoDesc(prescription.getId()));
     }

@@ -244,7 +244,7 @@ export function TransferRoomPanel({ visit, currentRoomName, onCancel, onDone, on
                 <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs leading-6 text-sky-900">
                     <p className="flex items-center gap-2 font-bold"><InfoIcon aria-hidden="true" className="h-4 w-4 text-sky-600" />Sau khi xác nhận chuyển phòng</p>
                     <ul className="ml-6 list-disc">
-                        <li>Lượt khám trở về “Chờ khám” ở phòng mới với số thứ tự mới, xếp sau bệnh nhân ưu tiên và trước bệnh nhân thường.</li>
+                        <li>Lượt khám trở về “Chờ khám” ở phòng mới với số thứ tự mới, xếp sau bệnh nhân ưu tiên, theo giờ đăng ký ban đầu.</li>
                         <li>Không thu thêm phí khám; hóa đơn phí khám giữ nguyên.</li>
                         <li>Hồ sơ khám chưa có nội dung, bác sĩ phòng mới khám tiếp trên cùng lượt khám.</li>
                     </ul>

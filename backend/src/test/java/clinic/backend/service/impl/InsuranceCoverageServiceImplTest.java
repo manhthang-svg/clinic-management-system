@@ -51,20 +51,20 @@ class InsuranceCoverageServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new InsuranceCoverageServiceImpl(
-                new InsuranceBillingProperties(BigDecimal.valueOf(2_340_000), BigDecimal.valueOf(15)),
+                new InsuranceBillingProperties(BigDecimal.valueOf(2_530_000), BigDecimal.valueOf(15)),
                 paymentRepository, paraclinicalOrderRepository, auditLogService,
                 Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     @Test
     void theThresholdIsFifteenPercentOfTheBaseSalary() {
-        assertThat(service.coPaymentExemptionThreshold()).isEqualByComparingTo("351000");
+        assertThat(service.coPaymentExemptionThreshold()).isEqualByComparingTo("379500");
     }
 
     @Test
     void coversInFullOnlyStrictlyBelowTheThreshold() {
-        assertThat(service.appliedCoverageRate(BigDecimal.valueOf(350_999), (short) 80)).isEqualTo((short) 100);
-        assertThat(service.appliedCoverageRate(BigDecimal.valueOf(351_000), (short) 80)).isEqualTo((short) 80);
+        assertThat(service.appliedCoverageRate(BigDecimal.valueOf(379_499), (short) 80)).isEqualTo((short) 100);
+        assertThat(service.appliedCoverageRate(BigDecimal.valueOf(379_500), (short) 80)).isEqualTo((short) 80);
     }
 
     @Test

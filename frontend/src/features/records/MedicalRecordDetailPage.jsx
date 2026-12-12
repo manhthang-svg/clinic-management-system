@@ -269,7 +269,11 @@ export function MedicalRecordDetailPage({ isVisitRoute = false, printApi = defau
         </section>
 
         {/* C.6 Đơn thuốc & Hẹn tái khám */}
-        <PrescriptionFollowUpSection followUpAppointment={followUpAppointment} prescription={prescription} />
+        <PrescriptionFollowUpSection
+          followUpAppointment={followUpAppointment}
+          prescription={prescription}
+          submissionApi={printApi}
+        />
       </div>
 
       {/* 5. MODAL XEM ẢNH KẾT QUẢ CLS PHÓNG TO */}

@@ -155,6 +155,22 @@ describe('ReceptionistPatientsPage (UC-35)', () => {
         expect(screen.getByText('Trang tạo hồ sơ {"cccdSo":"012345678901"}')).toBeInTheDocument();
     });
 
+    it('pre-fills the searched keyword from the header create button too', async () => {
+        const user = userEvent.setup();
+        const patientApi = { list: vi.fn().mockResolvedValue(page([])) };
+        renderPage(patientApi);
+        await screen.findByText(SEARCH_MSG.NO_RESULT);
+
+        await user.type(screen.getByLabelText('Từ khóa'), '012345678901');
+        await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+        const emptyRow = (await screen.findByText(SEARCH_MSG.NO_RESULT)).closest('td');
+        const headerButton = screen.getAllByRole('button', { name: 'Tạo hồ sơ bệnh nhân mới' })
+            .find((button) => !emptyRow.contains(button));
+        await user.click(headerButton);
+
+        expect(screen.getByText('Trang tạo hồ sơ {"cccdSo":"012345678901"}')).toBeInTheDocument();
+    });
+
     it('keeps a single match in the list and opens the profile only when its row is clicked', async () => {
         const user = userEvent.setup();
         const patientApi = { list: vi.fn().mockResolvedValueOnce(page([])).mockResolvedValueOnce(page([patient()])) };

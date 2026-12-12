@@ -45,6 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -100,7 +101,7 @@ class PrescriptionPrintServiceImplTest {
 
         when(prescriptionRepository.findById(prescription.getId())).thenReturn(Optional.of(prescription));
         when(prescriptions.visitId(prescription)).thenReturn(VISIT_ID);
-        lenient().when(guard.require(any(), eq(VISIT_ID))).thenReturn(context);
+        lenient().when(guard.requireDoctorOfVisit(any(), eq(VISIT_ID))).thenReturn(context);
         ClinicFacility facility = mock(ClinicFacility.class);
         lenient().when(facility.getTenCskcb()).thenReturn("Phòng khám METPH");
         lenient().when(clinicFacilityRepository.findCurrent()).thenReturn(Optional.of(facility));
@@ -174,13 +175,26 @@ class PrescriptionPrintServiceImplTest {
     @Test
     void printsOnlyOnceTheRecordIsClosed() {
         accept();
-        when(guard.require(any(), eq(VISIT_ID))).thenThrow(new AppException(ErrorCode.PRINT_RECORD_NOT_CLOSED));
+        doThrow(new AppException(ErrorCode.PRINT_RECORD_NOT_CLOSED)).when(guard).requireClosed(context);
 
         assertThatThrownBy(() -> service.preparePrint(principal(), prescription.getId()))
                 .isInstanceOfSatisfying(AppException.class,
                         error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.PRINT_RECORD_NOT_CLOSED));
         assertThat(prescription.getPrintedAt()).isNull();
         verify(auditLogService, never()).recordBusinessChange(any(), any(), any(), any(), any(), anyMap(), any());
+    }
+
+    @Test
+    void refusesAnUnsentPrescriptionWithItsOwnReasonEvenWhileTheRecordIsOpen() {
+        // UC-60 EF-01 is at step 1: MSG90, not the closed-record MSG61.
+        lenient().doThrow(new AppException(ErrorCode.PRINT_RECORD_NOT_CLOSED)).when(guard).requireClosed(context);
+
+        assertThatThrownBy(() -> service.preparePrint(principal(), prescription.getId()))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.PRESCRIPTION_NOT_PRINTABLE));
+        assertThatThrownBy(() -> service.printPreview(principal(), prescription.getId()))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.PRESCRIPTION_NOT_PRINTABLE));
     }
 
     @Test

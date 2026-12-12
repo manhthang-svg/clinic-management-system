@@ -26,7 +26,7 @@ export const MSG = {
     DUPLICATE: 'Thuốc này đã có trong đơn.',
     MEDICINE_INACTIVE: (name) => `${name ? `Thuốc ${name}` : 'Thuốc'} đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.`, // MSG40
     MEDICINE_NOT_ORDINARY: (name) => `${name || 'Thuốc đã chọn'} không còn thuộc nhóm thuốc thông thường nên không kê được. Vui lòng chọn thuốc khác.`, // MSG106
-    CONCLUSION_REQUIRED: 'Lưu kết luận với chẩn đoán bệnh chính trước khi kê đơn.', // MSG113
+    CONCLUSION_REQUIRED: 'Vui lòng lưu chẩn đoán kết luận trước khi kê và gửi đơn thuốc.', // MSG105 (SRS 11.6)
     SENT: 'Đơn thuốc đã gửi thành công nên không sửa hoặc xóa được.', // MSG115
     DELETE_CONFIRM: (code) => `Xóa đơn thuốc này? Mã đơn ${code} sẽ không dùng lại.`, // MSG109
     // ASSUMPTION: UC-59 AF-03 names no message after the deletion.

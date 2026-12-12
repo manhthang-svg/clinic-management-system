@@ -75,6 +75,8 @@ describe('UC-60 In đơn thuốc', () => {
         expect(within(sheet).getByText('06')).toBeInTheDocument();
         expect(within(sheet).getByText(/J02\.9 – Viêm họng cấp/)).toBeInTheDocument();
         expect(within(sheet).getByText('(Ký, ghi rõ họ tên)')).toBeInTheDocument();
+        // UC-60: the follow-up date sent with the prescription.
+        expect(within(sheet).getByText('Ngày tái khám:').parentElement).toHaveTextContent('19/11/2026');
         expect(within(sheet).queryByText(/ký số/i)).not.toBeInTheDocument();
         // Khong con dong 'Ban in tu don thuoc dien tu...' cuoi phieu
         expect(within(sheet).queryByText(/Bản in từ đơn thuốc điện tử/)).not.toBeInTheDocument();

@@ -164,7 +164,10 @@ describe('ResultPrintView', () => {
     expect(slip).toHaveTextContent('Cử nhân xét nghiệm');
     expect(slip).toHaveTextContent('Bác sĩ điều trị');
     expect(screen.getByRole('img', { name: 'Mã vạch CLS-2026-000102' })).toBeInTheDocument();
-    expect(screen.getByText('11.4')).toHaveClass('text-red-600');
+    // The high value is red and also says so in text, so it reads the same without color (DESIGN.md).
+    const value = screen.getByText('11.4', { exact: false });
+    expect(value).toHaveClass('text-red-600');
+    expect(value).toHaveTextContent('11.4 (Cao ↑)');
   });
 
   it('numbers the parent group of a blood count like the paper form', () => {

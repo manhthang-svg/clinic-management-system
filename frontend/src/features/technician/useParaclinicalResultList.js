@@ -57,6 +57,9 @@ export function useParaclinicalResultList() {
             const defaultRoom = assignedRoom || validRooms[0];
             setCurrentRoomId(defaultRoom.id);
             technicianApi.setActiveRoomId?.(defaultRoom.id);
+          } else {
+            setCurrentRoomId(null);
+            technicianApi.setActiveRoomId?.('');
           }
         }
       } catch (err) {

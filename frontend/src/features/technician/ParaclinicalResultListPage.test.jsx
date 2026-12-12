@@ -37,6 +37,20 @@ describe('ParaclinicalResultListPage – tabs Chờ nhập kết quả / Đã ho
     });
   });
 
+  it('shows the unassigned-room notice with no available rooms', async () => {
+    technicianApi.getRooms.mockResolvedValue([]);
+    render(<MemoryRouter><ParaclinicalResultListPage /></MemoryRouter>);
+    expect(await screen.findByText('Bạn chưa được phân công vào phòng nào. Vui lòng liên hệ quản trị viên.')).toBeVisible();
+    expect(technicianApi.getPendingResults).not.toHaveBeenCalled();
+  });
+
+  it('shows the outside-shift notice while keeping results read-only', async () => {
+    technicianApi.getPendingResults.mockResolvedValue({ items: [], canManage: false });
+    render(<MemoryRouter><ParaclinicalResultListPage /></MemoryRouter>);
+    expect(await screen.findByText('Bạn không có ca làm việc vào lúc này. Bạn chỉ xem được danh sách, không gọi được bệnh nhân mới.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Gửi kết quả' })).not.toBeInTheDocument();
+  });
+
   it('opens on "Chờ nhập kết quả" and keeps the pending list as before', async () => {
     render(<MemoryRouter><ParaclinicalResultListPage /></MemoryRouter>);
 

@@ -99,7 +99,7 @@ class ParaclinicalOrderServiceImplTest {
                 roomRepository, paymentRepository, paraclinicalOrderRepository, paraclinicalOrderDetailRepository,
                 auditLogService, paymentCompletionService,
                 new InsuranceCoverageServiceImpl(
-                        new InsuranceBillingProperties(BigDecimal.valueOf(2_340_000), BigDecimal.valueOf(15)),
+                        new InsuranceBillingProperties(BigDecimal.valueOf(2_530_000), BigDecimal.valueOf(15)),
                         paymentRepository, paraclinicalOrderRepository, auditLogService, clock),
                 new ParaclinicalProgressServiceImpl(
                         medicalRecordRepository, paraclinicalOrderRepository, visitRepository, auditLogService, clock),
@@ -185,7 +185,7 @@ class ParaclinicalOrderServiceImplTest {
                 List.of(new CreateParaclinicalOrderRequest.Item(mri.getId(), null, false, null),
                         new CreateParaclinicalOrderRequest.Item(blood.getId(), null))));
 
-        // 300 000 + 80 000 within scope is not below 351 000, so the card's 80% applies:
+        // 300 000 + 80 000 within scope is not below 379 500, so the card's 80% applies:
         // 300 000 × 80% = 240 000; min(80 000, 90 000) × 80% = 64 000
         assertThat(response.tongcong()).isEqualByComparingTo("580000");
         assertThat(response.insuranceAmount()).isEqualByComparingTo("304000");
@@ -255,7 +255,7 @@ class ParaclinicalOrderServiceImplTest {
 
         var response = service.createOrder(DOCTOR_ID, request(ultrasound.getId()));
 
-        // 150 000 within scope is below 351 000: 100% of it is covered; the patient pays only the difference.
+        // 150 000 within scope is below 379 500: 100% of it is covered; the patient pays only the difference.
         assertThat(response.insuranceAmount()).isEqualByComparingTo("150000");
         assertThat(response.patientAmount()).isEqualByComparingTo("50000");
     }
@@ -271,7 +271,7 @@ class ParaclinicalOrderServiceImplTest {
                 BigDecimal.valueOf(150000), BigDecimal.valueOf(100000), BigDecimal.valueOf(50000));
         examFee.addItem(PaymentItem.createInsuranceItem(UUID.randomUUID(), NOW, examFee, exam, (short) 100));
         List<Payment> visitPayments = new ArrayList<>(List.of(examFee));
-        MedicalService ultrasound = service("SA-OB", "Siêu âm ổ bụng", MedicalServiceType.IMAGING, 300000, 260000L);
+        MedicalService ultrasound = service("SA-OB", "Siêu âm ổ bụng", MedicalServiceType.IMAGING, 300000, 280000L);
         stubOrder(visit, List.of(ultrasound));
         when(paymentRepository.findByVisitId(VISIT_ID)).thenAnswer(i -> List.copyOf(visitPayments));
         when(paymentRepository.saveAndFlush(any(Payment.class))).thenAnswer(i -> {
@@ -281,9 +281,9 @@ class ParaclinicalOrderServiceImplTest {
 
         var response = service.createOrder(DOCTOR_ID, request(ultrasound.getId()));
 
-        // 100 000 + 260 000 = 360 000 within scope is not below 351 000: the card's 80% now applies to both.
-        assertThat(response.insuranceAmount()).isEqualByComparingTo("208000");
-        assertThat(response.patientAmount()).isEqualByComparingTo("92000");
+        // 100 000 + 280 000 = 380 000 within scope is not below 379 500: the card's 80% now applies to both.
+        assertThat(response.insuranceAmount()).isEqualByComparingTo("224000");
+        assertThat(response.patientAmount()).isEqualByComparingTo("76000");
         assertThat(examFee.getInsuranceTotalAmount()).isEqualByComparingTo("80000");
         assertThat(examFee.getPatientTotalAmount()).isEqualByComparingTo("70000");
         assertThat(examFee.getItems()).singleElement()
@@ -694,7 +694,7 @@ class ParaclinicalOrderServiceImplTest {
 
     @Test
     void cancellingAnInsuredServiceBringsTheVisitBackUnderTheExemptionThreshold() {
-        // 300 000 + 100 000 within scope is above 351 000: both are covered at the card's 80%.
+        // 300 000 + 100 000 within scope is above 379 500: both are covered at the card's 80%.
         MedicalService mri = service("MRI", "Chụp MRI", MedicalServiceType.IMAGING, 300000, 300000L);
         MedicalService blood = service("XN-CTM", "Tổng phân tích máu", MedicalServiceType.LAB, 100000, 100000L);
         Ordered ordered = orderFor(insuredVisit((short) 80), mri, blood);
@@ -702,7 +702,7 @@ class ParaclinicalOrderServiceImplTest {
 
         service.cancelService(DOCTOR_ID, ordered.detail(0).getId(), cancel("Bệnh nhân không chụp MRI"));
 
-        // 100 000 left is below 351 000: covered at 100%, the patient owes nothing.
+        // 100 000 left is below 379 500: covered at 100%, the patient owes nothing.
         assertThat(ordered.payment().getInsuranceTotalAmount()).isEqualByComparingTo("100000");
         assertThat(ordered.payment().getPatientTotalAmount()).isEqualByComparingTo("0");
         assertThat(ordered.payment().getStatus()).isEqualTo(PaymentStatus.FEE_EXEMPT);

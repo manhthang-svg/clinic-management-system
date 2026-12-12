@@ -58,7 +58,7 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
 
         transactionTemplate.executeWithoutResult(status -> {
             Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-            payment.markAsPaidByPayOS("PT-PAYOS-1");
+            payment.markAsPaidByPayOS("PT-PAYOS-1", null);
             paymentRepository.save(payment);
             service.completePaidReceipt(payment, null);
         });
@@ -98,7 +98,7 @@ class PaymentCompletionIT extends PostgresIntegrationTest {
                 """, paymentId, visit);
         transactionTemplate.executeWithoutResult(status -> {
             Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-            payment.markAsPaidByPayOS("PT-HISTORY-1");
+            payment.markAsPaidByPayOS("PT-HISTORY-1", null);
             paymentRepository.save(payment);
         });
         java.time.Instant from = java.time.Instant.now().minus(java.time.Duration.ofDays(1));

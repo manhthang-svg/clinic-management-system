@@ -18,6 +18,8 @@ export const FOLLOW_UP_MSG = {
     // PO 23/11/2026: the slip is printed once the record is closed (MSG61).
     PRINT_AFTER_CLOSE: 'Vui lòng xác nhận kết luận trước khi in.', // MSG61
     CHECK_FIELDS: 'Vui lòng kiểm tra lại các trường được đánh dấu.',
+    // MSG126 (UC-61 AF-01 1.3)
+    PRESCRIPTION_SENT: (date) => `Đơn thuốc đã gửi với ngày tái khám ${date}. Lịch hẹn thay đổi sau khi gửi không làm thay đổi đơn đã gửi.`,
     RECORD_CLOSED: 'Hồ sơ bệnh án đã đóng và không thể chỉnh sửa.', // MSG68
     OUTSIDE_ROOM_OR_SHIFT: 'Bạn không được phân công phòng khám này hoặc đang ngoài ca trực.', // MSG48
     FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.', // MSG13
@@ -122,6 +124,19 @@ export function clinicDateTime(value) {
         day: '2-digit', month: '2-digit', year: 'numeric',
     }).formatToParts(new Date(value)).map((part) => [part.type, part.value]));
     return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}/${parts.year}`;
+}
+
+/**
+ * UC-61 AF-01 1.3 (MSG126, SRS 11.8): the prescription was already sent with another follow-up date, so changing the
+ * appointment does not change it (BR-47). Null when there is nothing to say.
+ */
+export function sentPrescriptionNotice(data) {
+    const appointment = data?.appointment;
+    if (!data?.prescriptionAccepted || !appointment) return null;
+    // ASSUMPTION: a prescription sent without a follow-up date has no date to compare, so no notice.
+    const sentDate = data.prescriptionFollowUpDate;
+    if (!sentDate || sentDate === appointment.followUpDate) return null;
+    return FOLLOW_UP_MSG.PRESCRIPTION_SENT(shortDate(sentDate));
 }
 
 /**

@@ -59,6 +59,29 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     technicianApi.returnToWaiting.mockResolvedValue({ ...inProgress, status: 'WAITING' });
   });
 
+  it('requires a reason and returns the performer’s service to the queue without changing its number', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(within(await rowOf(inProgress.patientName)).getByRole('button', { name: 'Trả về' }));
+    const dialog = screen.getByRole('dialog', { name: 'Trả chỉ định về hàng chờ' });
+    await user.click(within(dialog).getByRole('button', { name: 'Trả về hàng chờ' }));
+    expect(within(dialog).getByText(PERFORM_MESSAGES.reasonRequired)).toBeVisible();
+    expect(technicianApi.returnToWaiting).not.toHaveBeenCalled();
+    technicianApi.getQueue.mockResolvedValue({ items: [{ ...inProgress, status: 'WAITING', canComplete: false }], stats: { total: 1 }, canManage: true });
+    await user.type(within(dialog).getByLabelText('Lý do *'), 'Bệnh nhân chưa chuẩn bị');
+    await user.click(within(dialog).getByRole('button', { name: 'Trả về hàng chờ' }));
+    await waitFor(() => expect(technicianApi.returnToWaiting).toHaveBeenCalledWith(inProgress.id, 'Bệnh nhân chưa chuẩn bị'));
+    expect(await screen.findByText('#07')).toBeVisible();
+    expect(toast.success).toHaveBeenCalledWith(PERFORM_MESSAGES.returned);
+  });
+
+  it('shows the unassigned-room notice after the room list loads', async () => {
+    technicianApi.getRooms.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText('Bạn chưa được phân công vào phòng nào. Vui lòng liên hệ quản trị viên.')).toBeVisible();
+    expect(technicianApi.getQueue).not.toHaveBeenCalled();
+  });
+
   it('confirms that the service was performed and offers to record the result', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -67,7 +90,7 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
 
     expect(technicianApi.completeOrder).toHaveBeenCalledWith('detail-1');
     expect(toast.success).toHaveBeenCalledWith(
-      expect.stringContaining('Đã hoàn tất thực hiện kỹ thuật cho bệnh nhân Nguyễn Văn Bình'),
+      PERFORM_MESSAGES.performed,
       expect.objectContaining({
         action: expect.objectContaining({ label: 'Nhập KQ ngay' }),
       })
@@ -101,14 +124,14 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     renderPage();
 
     const row = within(await rowOf(inProgress.patientName));
-    expect(row.queryByRole('button', { name: 'Trả về' })).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'Trả về' })).toBeEnabled();
     expect(within(await rowOf(waiting.patientName)).queryByRole('button', { name: 'Tiếp nhận' })).not.toBeInTheDocument();
     await user.click(row.getByRole('button', { name: 'Đã thực hiện' }));
 
     expect(technicianApi.completeOrder).toHaveBeenCalledWith(inProgress.id);
   });
 
-  it('lets the on-duty technician accept a handed-over service and completes it immediately to pending result', async () => {
+  it('keeps an accepted service in the queue as in progress until the technician confirms it was performed', async () => {
     const waiting = { ...inProgress, status: 'WAITING', canComplete: false, canManageOrder: true };
     const other = {
       ...waiting, id: 'other-detail', orderId: 'other-order', patientName: 'Trần Văn Nam', canManageOrder: false,
@@ -118,7 +141,7 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     technicianApi.acceptOrder.mockImplementation(async () => {
       technicianApi.getQueue.mockResolvedValue({
         ...response,
-        items: [{ ...waiting, status: 'PENDING_RESULT', canComplete: false }, other],
+        items: [{ ...waiting, status: 'IN_PROGRESS', canComplete: true }, other],
       });
     });
     const user = userEvent.setup();
@@ -128,6 +151,10 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     await user.click(within(await rowOf(waiting.patientName)).getByRole('button', { name: 'Tiếp nhận' }));
 
     expect(technicianApi.acceptOrder).toHaveBeenCalledWith(waiting.id);
+    expect(technicianApi.completeOrder).not.toHaveBeenCalled();
+    const row = within(await rowOf(waiting.patientName));
+    expect(await row.findByText('Đang thực hiện')).toBeInTheDocument();
+    await user.click(row.getByRole('button', { name: 'Đã thực hiện' }));
     expect(technicianApi.completeOrder).toHaveBeenCalledWith(waiting.id);
   });
 
@@ -378,7 +405,7 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     await user.click(within(row).getByRole('button', { name: /Tiếp nhận/ }));
 
     expect(technicianApi.acceptOrder).toHaveBeenCalledWith('detail-next');
-    expect(technicianApi.completeOrder).toHaveBeenCalledWith('detail-next');
+    expect(technicianApi.completeOrder).not.toHaveBeenCalled();
   });
 
   describe('Tab 3: Đã bỏ qua (Skipped Patients) & UC-46 Tiếp nhận lại', () => {

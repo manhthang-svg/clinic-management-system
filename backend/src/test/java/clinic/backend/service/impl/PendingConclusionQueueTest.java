@@ -103,7 +103,7 @@ class PendingConclusionQueueTest {
                 auditLogService, uuidV7Generator, examinationRoomDuty,
                 new DutyShiftConfigServiceImpl(new ObjectMapper().findAndRegisterModules()),
                 new InsuranceCoverageServiceImpl(
-                        new InsuranceBillingProperties(BigDecimal.valueOf(2_340_000), BigDecimal.valueOf(15)),
+                        new InsuranceBillingProperties(BigDecimal.valueOf(2_530_000), BigDecimal.valueOf(15)),
                         paymentRepository, null, auditLogService, clock),
                 new FollowUpValidity(new FollowUpProperties(10)),
                 clock);

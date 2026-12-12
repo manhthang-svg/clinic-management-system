@@ -3,8 +3,6 @@ package clinic.backend.service.impl;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -32,14 +30,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 // UC-33: xuat bao cao thong ke ra Excel (.xlsx), ghi audit (BR-42, BR-111)
 // UC-33: xuat bao cao Excel, so lieu lay tu StatisticsService nen khop voi cac trang thong ke
-// file gom 1 sheet thong tin + 1 sheet cho moi bao cao
+// file gom dung 1 sheet cho moi bao cao da chon, khong co sheet bia
 @Service
 @RequiredArgsConstructor
 public class StatisticsExportServiceImpl implements StatisticsExportService {
 
     static final String CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final DateTimeFormatter GENERATED_AT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     private static final Map<StatisticsReport, String> REPORT_TITLES = new LinkedHashMap<>();
 
@@ -74,7 +70,6 @@ public class StatisticsExportServiceImpl implements StatisticsExportService {
 
         byte[] content;
         try (StatisticsWorkbook workbook = new StatisticsWorkbook()) {
-            cover(workbook, start, end, selected, now);
             for (StatisticsReport report : REPORT_TITLES.keySet()) {
                 if (!selected.contains(report)) {
                     continue;
@@ -103,26 +98,6 @@ public class StatisticsExportServiceImpl implements StatisticsExportService {
 
         String fileName = "bao-cao-thong-ke_" + start + "_" + end + ".xlsx";
         return new ExportedFile(fileName, CONTENT_TYPE, content);
-    }
-
-    // UC-33: sheet bia (khoang ngay, nguoi xuat, thoi diem xuat)
-    // sheet "Thong tin": tieu de, tu ngay, den ngay, thoi diem xuat, danh sach bao cao
-    private static void cover(StatisticsWorkbook workbook, LocalDate start, LocalDate end,
-            Set<StatisticsReport> selected, Instant now) {
-        SheetWriter sheet = workbook.sheet("Thông tin");
-        sheet.title("BÁO CÁO THỐNG KÊ")
-                .blank()
-                .line("Từ ngày", start)
-                .line("Đến ngày", end)
-                .line("Thời điểm xuất", GENERATED_AT.format(now.atZone(CLINIC_ZONE)))
-                .blank()
-                .table("Các báo cáo trong tệp", "Báo cáo");
-        REPORT_TITLES.forEach((report, title) -> {
-            if (selected.contains(report)) {
-                sheet.row(title);
-            }
-        });
-        sheet.fit();
     }
 
     // UC-33: ten cot ky (Ngay / Thang)

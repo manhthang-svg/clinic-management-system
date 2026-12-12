@@ -56,8 +56,7 @@ public class PrescriptionPrintServiceImpl implements PrescriptionPrintService {
     @Transactional(readOnly = true)
     public PrescriptionPrintResponse printPreview(StaffPrincipal principal, UUID prescriptionId) {
         Prescription prescription = printablePrescription(prescriptionId);
-        Context context = guard.require(principal, prescriptions.visitId(prescription));
-        requireAccepted(prescription);
+        Context context = printContext(principal, prescription);
         return form(context, prescription, prescription.getPrintedAt() != null, null, null);
     }
 
@@ -66,8 +65,7 @@ public class PrescriptionPrintServiceImpl implements PrescriptionPrintService {
     @Transactional
     public PrescriptionPrintResponse preparePrint(StaffPrincipal principal, UUID prescriptionId) {
         Prescription prescription = printablePrescription(prescriptionId);
-        Context context = guard.require(principal, prescriptions.visitId(prescription));
-        requireAccepted(prescription);
+        Context context = printContext(principal, prescription);
         Instant now = clock.instant();
         boolean reprint = prescription.getPrintedAt() != null;
         if (!reprint) {
@@ -88,6 +86,18 @@ public class PrescriptionPrintServiceImpl implements PrescriptionPrintService {
     private Prescription printablePrescription(UUID prescriptionId) {
         return prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+    }
+
+    // UC-60: bac si cua luot (MSG13) -> don da gui thanh cong (EF-01, MSG90) -> ho so da dong (MSG61)
+    /**
+     * UC-60 EF-01 refuses a prescription not sent successfully at step 1, so MSG90 comes before the closed-record
+     * check (MSG61); the Doctor of the visit is checked first so another Doctor learns nothing about it.
+     */
+    private Context printContext(StaffPrincipal principal, Prescription prescription) {
+        Context context = guard.requireDoctorOfVisit(principal, prescriptions.visitId(prescription));
+        requireAccepted(prescription);
+        guard.requireClosed(context);
+        return context;
     }
 
     // UC-60 (EF-01): chi in don da duoc chap nhan (BR-47, BR-145, MSG90)

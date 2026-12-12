@@ -226,6 +226,13 @@ function DutyScheduleModalContent({
               />
             </div>
 
+            {/* SRS 15.3: "Người phân công" is read-only in the edit dialog of an assigned shift. */}
+            {formData.id && formData.assignedByName && (
+              <p className="text-xs text-slate-500">
+                Người phân công: <strong className="text-slate-700">{formData.assignedByName}</strong>
+              </p>
+            )}
+
             {/* Warning banner if in the past */}
             {isPast && (
               <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-[12.5px] text-amber-800 flex items-start gap-2.5 animate-in fade-in leading-relaxed">

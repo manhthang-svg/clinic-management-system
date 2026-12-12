@@ -107,6 +107,22 @@ class DutyShiftConfigServiceImplTest {
     }
 
     @Test
+    @DisplayName("Rejects a shift without its end time instead of saving the default hours")
+    void testRejectMissingTime() {
+        DutyShiftConfigRequest request = DutyShiftConfigRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 2))
+                .morningStartTime("08:00")
+                .afternoonStartTime("13:00")
+                .afternoonEndTime("17:30")
+                .build();
+
+        assertThatThrownBy(() -> service.updateConfig(request, UUID.randomUUID()))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Vui lòng nhập đầy đủ giờ bắt đầu và giờ kết thúc cho Ca Sáng");
+        assertThat(service.getConfigForDate(LocalDate.of(2026, 11, 2)).getMorningEndTime()).isEqualTo("11:30");
+    }
+
+    @Test
     @DisplayName("Rejects morning start time >= end time")
     void testRejectMorningStartAfterEnd() {
         DutyShiftConfigRequest request = DutyShiftConfigRequest.builder()

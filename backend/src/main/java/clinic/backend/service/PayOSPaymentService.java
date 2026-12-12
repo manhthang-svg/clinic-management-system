@@ -13,8 +13,8 @@ import vn.payos.model.webhooks.Webhook;
 public interface PayOSPaymentService {
 
     // UC-71 buoc 3, 5: tao QR PayOS; luot BHYT chi sau ket luan va 1 QR cho ca luot (BR-15, BR-26, BR-109)
-    /** Creates (or reuses) the PayOS payment link and QR code of the receipt. */
-    PaymentQrResponse createQr(UUID paymentId);
+    /** Creates (or reuses) the PayOS payment link and QR code of the receipt, shown by the given Cashier. */
+    PaymentQrResponse createQr(UUID cashierAccountId, UUID paymentId);
 
     // UC-71 buoc 6: PayOS bao da thanh toan thi danh dau da thu (BR-36)
     /** PayOS reports a payment: checks the signature, then marks the receipt paid. */

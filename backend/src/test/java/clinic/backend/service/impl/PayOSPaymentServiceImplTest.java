@@ -42,6 +42,7 @@ class PayOSPaymentServiceImplTest {
 
     private static final Instant NOW = Instant.parse("2026-11-03T03:00:00Z");
     private static final long ORDER_CODE = 1793704131724L;
+    private static final UUID CASHIER_ID = UUID.randomUUID();
 
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private PayOS payOS;
@@ -123,7 +124,7 @@ class PayOSPaymentServiceImplTest {
         when(created.getPaymentLinkId()).thenReturn("link-1");
         when(payOS.paymentRequests().create(any())).thenReturn(created);
 
-        service.createQr(payment.getId());
+        service.createQr(CASHIER_ID, payment.getId());
 
         // 1 ma QR cho tong 2 phieu: 100 000 + 18 500
         org.mockito.ArgumentCaptor<vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest> request =
@@ -141,6 +142,9 @@ class PayOSPaymentServiceImplTest {
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(cls.getStatus()).isEqualTo(PaymentStatus.PAID);
+        // UC-71: both receipts are recorded under the Cashier who showed the QR code
+        assertThat(payment.getCashierAccountId()).isEqualTo(CASHIER_ID);
+        assertThat(cls.getCashierAccountId()).isEqualTo(CASHIER_ID);
         verify(paymentCompletionService).completePaidReceipt(payment, null);
         verify(paymentCompletionService).completePaidReceipt(cls, null);
     }
@@ -154,6 +158,20 @@ class PayOSPaymentServiceImplTest {
     }
 
     @Test
+    void recordsTheCashierWhoShowsAnExistingQrCode() throws Exception {
+        attachLink();
+        payment.assignPayOSCashier(UUID.randomUUID());
+        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.createQr(CASHIER_ID, payment.getId());
+
+        // the QR is reused, but the Cashier now showing it is the one recorded
+        verify(payOS.paymentRequests(), never()).create(any());
+        assertThat(payment.getCashierAccountId()).isEqualTo(CASHIER_ID);
+    }
+
+    @Test
     void refusesAQrCodeForAnInsuranceVisitBeforeTheConclusion() {
         when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
         Visit visit = new Visit(payment.getVisitId(), NOW, "DK0000000002", UUID.randomUUID(), UUID.randomUUID(),
@@ -163,7 +181,7 @@ class PayOSPaymentServiceImplTest {
                 VisitStatus.IN_EXAMINATION, VisitInsuranceVerifyStatus.VALID);
         when(visitRepository.findById(payment.getVisitId())).thenReturn(Optional.of(visit));
 
-        assertThatThrownBy(() -> service.createQr(payment.getId()))
+        assertThatThrownBy(() -> service.createQr(CASHIER_ID, payment.getId()))
                 .isInstanceOfSatisfying(AppException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_AWAITS_CONCLUSION));
         assertThat(payment.getPayosOrderCode()).isNull();

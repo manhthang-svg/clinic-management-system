@@ -44,6 +44,7 @@ export function PatientClinicalDrawer({
   onStartOrder,
   onSkipOrder,
   onCompleteOrder,
+  onReturnOrder,
 }) {
   const currentOrder = order || FALLBACK_ORDER;
 
@@ -125,6 +126,7 @@ export function PatientClinicalDrawer({
             onCheckInOrder={onCheckInOrder}
             onClose={onClose}
             onCompleteOrder={onCompleteOrder}
+            onReturnOrder={onReturnOrder}
             onSkipOrder={onSkipOrder}
             onStartOrder={onStartOrder}
           />

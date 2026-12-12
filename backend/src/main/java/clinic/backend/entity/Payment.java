@@ -441,8 +441,24 @@ public class Payment extends VersionedEntity {
         touch(now);
     }
 
+    // UC-71 buoc 3: thu ngan dua ma QR PayOS cho benh nhan la thu ngan cua phieu
+    /** UC-71: the Cashier who shows the PayOS QR code is the Cashier recorded when PayOS reports it paid. */
+    public void assignPayOSCashier(UUID cashierAccountId) {
+        if (this.status != PaymentStatus.PENDING) {
+            throw new IllegalStateException("Phiếu thu không ở trạng thái chờ thanh toán");
+        }
+        if (cashierAccountId == null) {
+            throw new IllegalArgumentException("Không xác định được tài khoản thu ngân");
+        }
+        this.cashierAccountId = cashierAccountId;
+    }
+
     // UC-71: xac nhan da thu qua PayOS (BR-37, BR-118)
-    public void markAsPaidByPayOS(String receiptNumber) {
+    /**
+     * UC-71 step 7: PayOS reported the transfer. The receipt keeps the Cashier who showed the QR code
+     * ({@code cashierAccountId}); a receipt of the same visit settled by that QR gets the same Cashier.
+     */
+    public void markAsPaidByPayOS(String receiptNumber, UUID cashierAccountId) {
         if (this.status != PaymentStatus.PENDING) {
             throw new IllegalStateException(
                     "Phiếu thu không ở trạng thái chờ thanh toán"
@@ -457,6 +473,9 @@ public class Payment extends VersionedEntity {
 
         this.status = PaymentStatus.PAID;
         this.paymentMethod = PaymentMethod.BANK_TRANSFER;
+        if (cashierAccountId != null) {
+            this.cashierAccountId = cashierAccountId;
+        }
         this.receiptNumber = receiptNumber;
         this.paidAt = Instant.now();
     }

@@ -1,6 +1,6 @@
 import { Barcode } from './Barcode';
 import { PRINT_FORMS } from './technicianData';
-import { formatLongDate, formatReference, formatTime, interpret, qualitativeLabel } from './useResultForm';
+import { INTERPRETATION, formatLongDate, formatReference, formatTime, interpret, qualitativeLabel } from './useResultForm';
 
 // UC-68: ban in phieu ket qua, moi phieu 1 trang A4 theo mau phong kham
 // cac mau: xet nghiem, sieu am, noi soi, X-quang, CT/MRI, dien tim
@@ -176,6 +176,8 @@ function LabTable({ order, form }) {
         <td className={`border border-black px-1.5 ${parameter.group ? 'pl-4' : ''}`}>{parameter.name}</td>
         <td className={`border border-black px-1.5 text-center ${color}`}>
           {parameter.valueType === 'QUALITATIVE' ? qualitativeLabel(value) : value}
+          {/* DESIGN.md: never convey state by color alone, so an out-of-range value also gets its text flag (BR-133). */}
+          {flag && flag !== 'NORMAL' && INTERPRETATION[flag] && <span> ({INTERPRETATION[flag].label})</span>}
         </td>
         <td className="border border-black px-1.5 text-center">{formatReference(parameter.ref)}</td>
         <td className="border border-black px-1.5 text-center">{parameter.unit}</td>

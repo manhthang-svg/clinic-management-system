@@ -47,7 +47,7 @@ describe('AccountDetailView room assignment action', () => {
 });
 
 describe('AccountDetailView locked account actions', () => {
-  it('shows management actions but only allows unlocking', async () => {
+  it('keeps edit, role change and password reset available while the account stays locked', async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
     const onAssignRole = vi.fn();
@@ -65,17 +65,14 @@ describe('AccountDetailView locked account actions', () => {
     }, { onEdit, onAssignRole, onResetPassword });
 
     expect(screen.getByRole('button', { name: 'Mở khóa tài khoản' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Chỉnh sửa tài khoản' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Đổi vai trò' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Đặt lại mật khẩu' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sửa' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Chỉnh sửa tài khoản' }));
+    await user.click(screen.getByRole('button', { name: 'Sửa' }));
     await user.click(screen.getByRole('button', { name: 'Đổi vai trò' }));
     await user.click(screen.getByRole('button', { name: 'Đặt lại mật khẩu' }));
-    expect(onEdit).not.toHaveBeenCalled();
-    expect(onAssignRole).not.toHaveBeenCalled();
-    expect(onResetPassword).not.toHaveBeenCalled();
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(onAssignRole).toHaveBeenCalledTimes(1);
+    expect(onResetPassword).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Phân công phòng' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Hãy mở khóa tài khoản trước');
+    expect(screen.getByRole('status')).toHaveTextContent('chỉ đăng nhập được sau khi tài khoản được mở khóa');
   });
 });

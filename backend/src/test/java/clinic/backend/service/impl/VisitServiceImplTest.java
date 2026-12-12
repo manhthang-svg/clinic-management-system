@@ -161,7 +161,7 @@ class VisitServiceImplTest {
                 examinationRoomDuty,
                 new DutyShiftConfigServiceImpl(new ObjectMapper().findAndRegisterModules()),
                 new InsuranceCoverageServiceImpl(
-                        new InsuranceBillingProperties(BigDecimal.valueOf(2_340_000), BigDecimal.valueOf(15)),
+                        new InsuranceBillingProperties(BigDecimal.valueOf(2_530_000), BigDecimal.valueOf(15)),
                         paymentRepository, null, auditLogService, clock),
                 new FollowUpValidity(new FollowUpProperties(10)),
                 clock);
@@ -701,7 +701,7 @@ class VisitServiceImplTest {
 
     @Test
     void insuredVisitBelowTheExemptionThresholdIsCoveredInFullButPaysThePriceDifference() {
-        // BR-27: 100 000 within scope is below 15% of 2 340 000, so the 80% card is applied at 100%; the patient
+        // BR-27: 100 000 within scope is below 15% of 2 530 000, so the 80% card is applied at 100%; the patient
         // still pays the difference between the clinic price and the insurance price.
         var result = registerInsuredVisit((short) 80);
 
@@ -717,7 +717,7 @@ class VisitServiceImplTest {
 
     @Test
     void insuredVisitFromTheExemptionThresholdUsesTheCardRate() {
-        // 380 000 within scope is not below the 351 000 threshold: 80% of it is covered.
+        // 380 000 within scope is not below the 379 500 threshold: 80% of it is covered.
         var result = registerInsuredVisit((short) 80, "400000", "380000");
 
         assertThat(result.payment().getInsuranceTotalAmount()).isEqualByComparingTo("304000");

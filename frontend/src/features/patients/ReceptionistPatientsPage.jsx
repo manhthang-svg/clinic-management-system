@@ -89,7 +89,7 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
     const openPatientDetail = (patient) =>
         navigate(generatePath(ROUTES.RECEPTIONIST.PATIENT_DETAIL, { id: patient.id }));
 
-    // tim khong ra: mo form tao ho so, dien san tu khoa
+    // mo form tao ho so, dien san tu khoa vua tim (SRS 7.1); chua tim thi form trong
     const createFromSearch = () => navigate(ROUTES.RECEPTIONIST.PATIENT_CREATE, {
         state: { prefill: lastSearch ? createPrefill(lastSearch.type, lastSearch.keyword) : {} },
     });
@@ -140,7 +140,7 @@ export default function ReceptionistPatientsPage({ patientApi = defaultPatientAp
                     </button>
                     <button
                         type="button"
-                        onClick={() => navigate('/receptionist/patients/new')}
+                        onClick={createFromSearch}
                         className="flex items-center justify-center gap-2 rounded-xl bg-[#0F9D9A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 shadow-sm"
                     >
                         <UserPlus size={18} />

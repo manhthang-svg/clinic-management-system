@@ -10,6 +10,8 @@ import { QueueTabs } from './QueueTabs';
 import { QueueStatCards } from './QueueStatCards';
 import { QueueHeader } from './QueueHeader';
 import { useTechnicianQueue } from './useTechnicianQueue';
+import { ReturnToWaitingDialog } from './ReturnToWaitingDialog';
+import { RoomAssignmentNotice } from './RoomAssignmentNotice';
 
 export function TechnicianQueuePage() {
   const {
@@ -41,6 +43,10 @@ export function TechnicianQueuePage() {
     manageableService,
     openResult,
     orderToReaccept,
+    orderToReturn,
+    setOrderToReturn,
+    handleOpenReturn,
+    handleReturn,
     queueLoading,
     reacceptModalOpen,
     refreshing,
@@ -77,17 +83,15 @@ export function TechnicianQueuePage() {
       <div className="p-8 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
         <Microscope className="w-10 h-10 text-slate-400 mx-auto" />
         <h3 className="text-base font-bold text-slate-800">
-          Chưa có phòng máy cận lâm sàng nào hoạt động
+          Bạn chưa được phân công vào phòng nào. Vui lòng liên hệ quản trị viên.
         </h3>
-        <p className="text-xs text-slate-500 max-w-md mx-auto">
-          Hiện tại hệ thống chưa cấu hình hoặc kích hoạt phòng máy cận lâm sàng. Vui lòng liên hệ Quản trị viên để phân công phòng trực.
-        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6 w-full pb-10">
+      <RoomAssignmentNotice loading={roomsLoading || queueLoading || isInitialLoading} hasRoom={Boolean(currentRoom)} canManage={canManage} />
       {/* 1. HEADER & BỘ CHỌN PHÒNG MÁY (ROOM SCOPE HEADER) */}
       <QueueHeader
         canManage={canManage}
@@ -173,6 +177,7 @@ export function TechnicianQueuePage() {
                     detailLoadingId={detailLoadingId}
                     handleCheckInOrder={handleCheckInOrder}
                     handleCompleteOrder={handleCompleteOrder}
+                    handleOpenReturn={handleOpenReturn}
                     handleOpenDetail={handleOpenDetail}
                     handleOpenReacceptModal={handleOpenReacceptModal}
                     handleSkipOrder={handleSkipOrder}
@@ -254,8 +259,10 @@ export function TechnicianQueuePage() {
         onStartOrder={(order) => handleStartOrder(order)}
         onSkipOrder={(order) => handleSkipOrder(order)}
         onCompleteOrder={(order) => handleCompleteOrder(order)}
+        onReturnOrder={handleOpenReturn}
       />
 
+      <ReturnToWaitingDialog key={orderToReturn?.id ?? 'closed'} order={orderToReturn} onClose={() => setOrderToReturn(null)} onConfirm={handleReturn} />
       {/* 7. POP-UP PHIẾU SỐ THỨ TỰ SAU KHI XÁC NHẬN CÓ MẶT */}
       <CheckInTicketModal
         isOpen={isTicketModalOpen}

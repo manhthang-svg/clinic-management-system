@@ -3,7 +3,7 @@ import { serviceForAction } from './technicianData';
 
 const MSG48 = 'Bạn không được phân công phòng khám này hoặc đang ngoài ca trực.';
 
-export function QueueRow({ actionLoadingId, activeTab, completableService, detailLoadingId, handleCheckInOrder, handleCompleteOrder, handleOpenDetail, handleOpenReacceptModal, handleSkipOrder, handleStartOrder, handleUnskipOrder, manageableService, openResult, order }) {
+export function QueueRow({ actionLoadingId, activeTab, completableService, detailLoadingId, handleCheckInOrder, handleCompleteOrder, handleOpenDetail, handleOpenReacceptModal, handleOpenReturn, handleSkipOrder, handleStartOrder, handleUnskipOrder, manageableService, openResult, order }) {
   const isPriority = order.priority === 'PRIORITY';
   const isWaiting = order.status === 'WAITING';
   const isSkipped = order.isSkipped || order.status === 'SKIPPED';
@@ -305,6 +305,11 @@ export function QueueRow({ actionLoadingId, activeTab, completableService, detai
               </button>
             )}
 
+            {canComplete && (
+              <button type="button" disabled={isRowBusy} onClick={(e) => { e.stopPropagation(); handleOpenReturn(order); }} className="px-2 py-1 text-xs font-semibold text-amber-800 border border-amber-300 rounded-lg disabled:opacity-50">
+                Trả về
+              </button>
+            )}
             {canComplete && (
               <button
                 type="button"

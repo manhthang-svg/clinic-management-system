@@ -278,6 +278,37 @@ describe('DepartmentManagementPage - Phòng có bác sĩ trực trong ngày', ()
     });
   });
 
+  it('đổi tên khoa thì các phòng của khoa hiện tên mới ngay (UC-14)', async () => {
+    departmentApi.updateDepartment.mockResolvedValue({ ...dept1, name: 'Khoa Nội Tổng hợp', version: 2 });
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter initialEntries={['/admin/departments']}>
+        <Routes>
+          <Route
+            path="/admin/departments"
+            element={<DepartmentManagementPage currentAdmin={admin} onLogout={vi.fn()} onChangePassword={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Phòng khám Nội 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Chuyên khoa/ }));
+    await user.click(screen.getByRole('button', { name: 'Chỉnh sửa Khoa Nội' }));
+    const name = screen.getByPlaceholderText('VD: Khoa Nội Tổng Hợp');
+    await user.clear(name);
+    await user.type(name, 'Khoa Nội Tổng hợp');
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(departmentApi.updateDepartment).toHaveBeenCalled());
+
+    await user.click(screen.getByRole('button', { name: /Phòng chức năng/ }));
+    const row = screen.getByText('Phòng khám Nội 1').closest('tr');
+    expect(row).toHaveTextContent('Khoa Nội Tổng hợp');
+    // A room of another department keeps its own department.
+    expect(screen.getByText('Phòng khám Ngoại 1').closest('tr')).toHaveTextContent('Khoa Ngoại');
+  });
+
   it('xếp khoa vào nhóm theo Phân loại đã lưu, không đoán theo tên khoa', async () => {
     const rehabilitation = {
       id: 'dept-9', unitType: 'DEPARTMENT', code: 'K64', name: 'Khoa Phục hồi chức năng',
