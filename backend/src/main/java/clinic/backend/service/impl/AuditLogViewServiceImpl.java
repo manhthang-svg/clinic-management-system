@@ -15,6 +15,7 @@ import clinic.backend.dto.response.AuditLogDetailResponse;
 import clinic.backend.dto.response.AuditLogItemResponse;
 import clinic.backend.dto.response.PageResponse;
 import clinic.backend.entity.AuditLog;
+import clinic.backend.entity.Patient;
 import clinic.backend.entity.StaffAccount;
 import clinic.backend.enums.AuditLogAction;
 import clinic.backend.enums.AuditOutcome;
@@ -49,6 +50,7 @@ public class AuditLogViewServiceImpl implements AuditLogViewService {
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 100;
     static final int MAX_KEYWORD_LENGTH = 100;
+    static final String PATIENT_ENTITY = "patients";
 
     private final AuditLogRepository auditLogRepository;
     private final StaffAccountRepository staffAccountRepository;
@@ -186,9 +188,17 @@ public class AuditLogViewServiceImpl implements AuditLogViewService {
                 cb.like(searchable(cb, account.get("username")), term, '\\'),
                 cb.like(searchable(cb, account.get("fullName")), term, '\\')));
 
+        // Rows written on a patient profile are found by (part of) the patient code.
+        Subquery<UUID> matchingPatients = query.subquery(UUID.class);
+        Root<Patient> patient = matchingPatients.from(Patient.class);
+        matchingPatients.select(patient.get("id"))
+                .where(cb.like(cb.lower(patient.get("mabenhnhan")), term, '\\'));
+
         return cb.or(
                 cb.like(cb.lower(root.get("sovaovien")), term, '\\'),
-                root.get("actorAccountId").in(matchingActors));
+                root.get("actorAccountId").in(matchingActors),
+                cb.and(cb.equal(root.get("entityType"), PATIENT_ENTITY),
+                        root.get("entityId").in(matchingPatients)));
     }
 
     // UC-78 buoc 5: so sanh khong phan biet hoa thuong, dau (BR-110)
