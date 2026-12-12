@@ -157,7 +157,7 @@ export function cancelledMessage(result) {
 export function cancelErrorMessage(error) {
     const code = error?.errorResponse?.code;
     if (code === 'PARACLINICAL_SERVICE_NOT_CANCELLABLE') {
-        return 'Dịch vụ đã được thanh toán hoặc kỹ thuật viên đã tiếp nhận, không thể hủy.';
+        return 'Không thể hủy dịch vụ đã thanh toán hoặc đã được tiếp nhận.'; // MSG30
     }
     if (code === 'REQUEST_VALIDATION_FAILED') return 'Lý do hủy từ 5 đến 500 ký tự.';
     return orderErrorMessage(error);

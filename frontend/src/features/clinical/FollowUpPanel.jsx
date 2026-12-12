@@ -3,7 +3,7 @@ import { CalendarDays, LoaderCircle, Mail, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import defaultVisitApi from '../visits/visitApi';
 import { BUTTON } from './clinicalData';
-import { ADVICE_MAX, EMPTY_FOLLOW_UP, FOLLOW_UP_MSG, FOLLOW_UP_STATUS, followUpError, formFromResponse, reminderNotice, sameFollowUp, toPayload, validateFollowUp } from './useFollowUpForm';
+import { ADVICE_MAX, EMPTY_FOLLOW_UP, FOLLOW_UP_MSG, FOLLOW_UP_STATUS, followUpError, formFromResponse, reminderNotice, sameFollowUp, sentPrescriptionNotice, toPayload, validateFollowUp } from './useFollowUpForm';
 
 const inputClass = 'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50';
 
@@ -110,6 +110,7 @@ export function FollowUpPanel({ visitId, api = defaultVisitApi }) {
     const editable = Boolean(data?.conclusionSaved) && scheduled;
     const adviceLength = form.advice.trim().length;
     const reminder = reminderNotice(data);
+    const sentNotice = sentPrescriptionNotice(data);
     return (
         <form
             noValidate
@@ -131,6 +132,7 @@ export function FollowUpPanel({ visitId, api = defaultVisitApi }) {
             </section>
 
             {!data?.conclusionSaved &&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.CONCLUSION_REQUIRED}</p>}
+            {sentNotice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{sentNotice}</p>}
             {!scheduled && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{FOLLOW_UP_MSG.NOT_SCHEDULED}</p>}
 
             <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

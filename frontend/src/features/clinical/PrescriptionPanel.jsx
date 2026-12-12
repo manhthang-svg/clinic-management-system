@@ -146,6 +146,10 @@ export function PrescriptionPanel({ visitId, api = defaultVisitApi, onSaved }) {
                         ))}
                     </ul>
                 ) : <p className="text-xs text-slate-700">—</p>}
+                {/* UC-59: di ung thuoc chi de bac si tham khao khi ke, khong chan luu (BR-23, SRS 11.6) */}
+                {data?.allergies?.length > 0 ? (
+                    <p className="text-xs font-semibold text-red-700">Dị ứng thuốc: {data.allergies.join(', ')}</p>
+                ) : <p className="text-xs text-slate-700">Chưa ghi nhận dị ứng thuốc</p>}
             </section>
 
             {data?.child && <ChildData child={data.child} />}

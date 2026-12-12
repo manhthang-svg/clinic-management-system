@@ -520,7 +520,9 @@ class PrescriptionServiceImplTest {
 
     @Test
     void listsEverySendNewestFirstWithItsAnswerAndSender() {
-        Prescription prescription = prescriptionById();
+        // UC-91 AF-03: read-only, also from the medical record of a closed visit, so no concluding-visit check.
+        Prescription prescription = storedPrescription();
+        when(prescriptionRepository.findById(prescription.getId())).thenReturn(Optional.of(prescription));
         Instant firstSent = NOW.minusSeconds(600);
         PrescriptionSubmission second = new PrescriptionSubmission(UUID.randomUUID(), NOW, prescription.getId(),
                 (short) 2, DOCTOR_ID, NOW, PrescriptionSubmissionResult.ACCEPTED, null, NOW);
@@ -538,6 +540,7 @@ class PrescriptionServiceImplTest {
         assertThat(history.get(0).submittedBy()).isEqualTo("Bác sĩ An");
         assertThat(history.get(1).result()).isEqualTo("REJECTED");
         assertThat(history.get(1).errors()).containsExactly("Sai mã bác sĩ");
+        verify(guard, never()).require(any(), any());
     }
 
     private void stubConclusion() {

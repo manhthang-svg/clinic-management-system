@@ -47,7 +47,9 @@ export function FollowUpSlip({ slip }) {
                 </div>
             </header>
 
-            <h2 className="py-3 text-center text-[20px] font-extrabold uppercase tracking-wide">Giấy hẹn khám lại</h2>
+            <h2 className="pt-3 text-center text-[20px] font-extrabold uppercase tracking-wide">Giấy hẹn khám lại</h2>
+            {/* SRS 11.9: the preview shows the appointment slip number (BR-53). */}
+            <p className="pb-2 text-center">Số giấy hẹn: <strong className="font-mono">{slip.slipNumber || '……'}</strong></p>
 
             <p className="flex flex-wrap justify-between gap-x-6">
                 <span>Họ tên người bệnh: <strong className="uppercase">{patient.fullName}</strong></span>

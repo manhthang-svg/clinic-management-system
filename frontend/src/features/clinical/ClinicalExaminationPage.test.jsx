@@ -137,6 +137,11 @@ describe('ClinicalExaminationPage', () => {
             'Hẹn tái khám', 'Chuyển phòng',
         ]);
 
+        // SRS 11.6, 11.8: before the conclusion is saved the prescription and follow-up tabs still open (they show
+        // MSG105 / MSG127); only waiting for paraclinical keeps them closed.
+        expect(screen.getByRole('button', { name: 'Kê đơn' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Hẹn tái khám' })).toBeEnabled();
+
         // The ordered list opens during the examination too, without saving it.
         fireEvent.click(screen.getByRole('button', { name: 'Danh sách đã chỉ định' }));
         expect(await screen.findByText('Tổng phân tích tế bào máu')).toBeInTheDocument();

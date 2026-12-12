@@ -7,6 +7,14 @@ import { VISIT_STATUS_LABELS } from '../visits/visitData';
 export const KEYWORD_MIN_LENGTH = 2;
 export const TEXT_FILTER_MAX_LENGTH = 100;
 
+// UC-91 step 2: prescription status labels (SRS 17.2). SENT = sent, no answer yet.
+export const PRESCRIPTION_STATUS_LABELS = {
+  PENDING: 'Chưa gửi',
+  SENT: 'Chưa nhận được phản hồi',
+  REJECTED: 'Bị từ chối',
+  ACCEPTED: 'Đã được chấp nhận',
+};
+
 export const RECORD_MSG = {
   NO_RESULT: 'Không tìm thấy kết quả.', // MSG01
   KEYWORD_TOO_SHORT: `Vui lòng nhập ít nhất ${KEYWORD_MIN_LENGTH} ký tự để tìm kiếm.`, // MSG132

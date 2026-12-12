@@ -88,6 +88,8 @@ export function PrescriptionPrintForm({ form }) {
 
             {form.notes && <Row label="Lưu ý:">{form.notes}</Row>}
             <Row label="Lời dặn:">{form.advice}</Row>
+            {/* UC-60 step 2: the follow-up date sent with the prescription, if any (BR-47). */}
+            {form.followUpDate && <Row label="Ngày tái khám:">{shortDate(form.followUpDate)}</Row>}
 
             <div className="flex justify-end pt-1">
                 <div className="w-72 text-center">

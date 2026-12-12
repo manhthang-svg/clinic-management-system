@@ -1,6 +1,12 @@
-import { Pill, Calendar } from 'lucide-react';
+import { useState } from 'react';
+import { Pill, Calendar, History } from 'lucide-react';
+import { PrescriptionSubmissionHistory } from '../clinical/PrescriptionSubmissionHistory';
+import { PRESCRIPTION_STATUS_LABELS } from './recordData';
 
-export function PrescriptionFollowUpSection({ followUpAppointment, prescription }) {
+/** UC-52 prescription and follow-up of a visit; UC-91 AF-03: status and send results, read-only. */
+export function PrescriptionFollowUpSection({ followUpAppointment, prescription, submissionApi }) {
+  const [showSubmissions, setShowSubmissions] = useState(false);
+  const statusLabel = PRESCRIPTION_STATUS_LABELS[prescription?.status];
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Đơn thuốc (2 cột) */}
@@ -60,6 +66,29 @@ export function PrescriptionFollowUpSection({ followUpAppointment, prescription 
               <p className="text-xs text-slate-600 italic">
                 <strong>Lời dặn đơn thuốc:</strong> {prescription.advice}
               </p>
+            )}
+
+            {statusLabel && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>
+                  <strong className="text-slate-700">Trạng thái gửi đơn:</strong> {statusLabel}
+                </span>
+                {prescription.prescriptionId && submissionApi && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSubmissions((shown) => !shown)}
+                    aria-expanded={showSubmissions}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <History aria-hidden="true" className="h-4 w-4" />Kết quả gửi
+                  </button>
+                )}
+              </div>
+            )}
+            {showSubmissions && (
+              <section aria-label="Kết quả gửi" className="space-y-2">
+                <PrescriptionSubmissionHistory prescriptionId={prescription.prescriptionId} api={submissionApi} />
+              </section>
             )}
           </div>
         ) : (

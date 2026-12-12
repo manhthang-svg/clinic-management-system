@@ -364,6 +364,25 @@ describe('MedicalRecordDetailPage (UC-52)', () => {
     expect(printApi.getConclusionPrint).toHaveBeenCalledWith('v-1', expect.any(AbortSignal));
   });
 
+  it('shows the prescription status and its send results read-only on a closed record (UC-91 AF-03)', async () => {
+    const user = userEvent.setup();
+    medicalRecordApi.getMedicalRecordDetail.mockResolvedValue(mockRecordDetail);
+    const printApi = {
+      getPrescriptionSubmissions: vi.fn().mockResolvedValue([
+        { attemptNo: 1, submittedAt: '2026-11-10T09:30:00Z', result: 'ACCEPTED', respondedAt: '2026-11-10T09:30:05Z', submittedBy: 'BS An', errors: [] },
+      ]),
+    };
+
+    renderDetail(undefined, { currentAccountId: 'doc-2', printApi });
+
+    expect(await screen.findByText('Đã được chấp nhận')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kết quả gửi' }));
+
+    expect(await screen.findByText('Chấp nhận')).toBeInTheDocument();
+    expect(printApi.getPrescriptionSubmissions).toHaveBeenCalledWith('rx-1', expect.any(AbortSignal));
+    expect(screen.queryByRole('button', { name: /Gửi lại|Sửa đơn/ })).not.toBeInTheDocument();
+  });
+
   it('shows no print action to another Doctor or for an open record', async () => {
     medicalRecordApi.getMedicalRecordDetail.mockResolvedValue(mockRecordDetail);
     const { unmount } = renderDetail(undefined, { currentAccountId: 'doc-2' });

@@ -130,6 +130,14 @@ describe('FollowUpPanel (UC-61 Hẹn tái khám)', () => {
         expect(screen.queryByText(/Đơn thuốc đã gửi/)).not.toBeInTheDocument();
     });
 
+    it('says the sent prescription keeps its own follow-up date when the appointment differs (MSG126)', async () => {
+        render(<FollowUpPanel visitId="v1" api={api({
+            getFollowUp: vi.fn().mockResolvedValue({ ...saved, prescriptionAccepted: true, prescriptionFollowUpDate: '2026-11-26' }),
+        })} />);
+
+        expect(await screen.findByText(FOLLOW_UP_MSG.PRESCRIPTION_SENT('26/11/2026'))).toBeInTheDocument();
+    });
+
     it('locks an appointment that reception already used (MSG128)', async () => {
         render(<FollowUpPanel visitId="v1" api={api({
             getFollowUp: vi.fn().mockResolvedValue({ ...saved, appointment: { ...appointment, status: 'ARRIVED' } }),

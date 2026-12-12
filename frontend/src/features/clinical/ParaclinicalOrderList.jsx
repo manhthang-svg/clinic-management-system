@@ -37,7 +37,7 @@ function formatDateTime(value) {
 }
 
 /** BR-25, BR-41: the Doctor gives the mandatory reason before a refused service is cancelled. */
-function CancelServiceDialog({ detail, api, onClose, onCancelled }) {
+function CancelServiceDialog({ detail, api, onClose, onCancelled, onRefused }) {
     const reasonId = useId();
     const [reason, setReason] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -55,6 +55,11 @@ function CancelServiceDialog({ detail, api, onClose, onCancelled }) {
         try {
             onCancelled(await api.cancelParaclinicalService(detail.id, trimmed));
         } catch (err) {
+            // UC-51 EF-02: paid or accepted meanwhile, so the dialog closes and the list is refreshed.
+            if (err?.errorResponse?.code === 'PARACLINICAL_SERVICE_NOT_CANCELLABLE') {
+                onRefused(cancelErrorMessage(err));
+                return;
+            }
             setError(cancelErrorMessage(err));
             setSubmitting(false);
         }
@@ -302,6 +307,12 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
         onCancelled?.(result);
     };
 
+    const handleRefused = (message) => {
+        setCancelling(null);
+        toast.error(message); // MSG30
+        setReloadKey((key) => key + 1);
+    };
+
     if (loading) {
         return (
             <p role="status" className="flex items-center gap-2 text-sm text-slate-600">
@@ -329,6 +340,7 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
                     api={api}
                     onClose={() => setCancelling(null)}
                     onCancelled={handleCancelled}
+                    onRefused={handleRefused}
                 />
             )}
         </section>

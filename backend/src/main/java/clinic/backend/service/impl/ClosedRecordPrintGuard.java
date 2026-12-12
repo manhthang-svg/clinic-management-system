@@ -37,6 +37,17 @@ public class ClosedRecordPrintGuard {
 
     // UC-57, UC-60, UC-62 (EF): dung bac si cua luot va ho so da dong moi duoc in (BR-02, BR-32, MSG61)
     public Context require(StaffPrincipal principal, UUID visitId) {
+        Context context = requireDoctorOfVisit(principal, visitId);
+        requireClosed(context);
+        return context;
+    }
+
+    // UC-57, UC-60, UC-62 (EF): chi bac si cua luot (BR-02, MSG13); chua kiem tra ho so da dong
+    /**
+     * The Doctor checks only, for a print whose own precondition comes before the closed record: UC-60 EF-01 refuses a
+     * prescription not sent successfully (MSG90) at step 1, so it is checked before {@link #requireClosed}.
+     */
+    public Context requireDoctorOfVisit(StaffPrincipal principal, UUID visitId) {
         StaffAccount doctor = staffAccountRepository.findById(principal.accountId())
                 .filter(account -> account.getRole() == Role.DOCTOR)
                 .filter(account -> account.getStatus() == AccountStatus.ACTIVE)
@@ -48,12 +59,16 @@ public class ClosedRecordPrintGuard {
         }
         MedicalRecord record = medicalRecordRepository.findByVisitId(visitId)
                 .orElseThrow(() -> new AppException(ErrorCode.MEDICAL_RECORD_NOT_FOUND));
-        // MSG61: the conclusion is confirmed, and the record closed, before anything is printed.
-        if (record.getStatus() == MedicalRecordStatus.OPEN) {
-            throw new AppException(ErrorCode.PRINT_RECORD_NOT_CLOSED);
-        }
         Patient patient = patientRepository.findById(visit.getPatientId())
                 .orElseThrow(() -> new AppException(ErrorCode.PATIENT_NOT_FOUND));
         return new Context(visit, patient, record, doctor);
+    }
+
+    // UC-57, UC-60, UC-62 (EF): ho so phai da dong moi duoc in (BR-32, MSG61)
+    public void requireClosed(Context context) {
+        // MSG61: the conclusion is confirmed, and the record closed, before anything is printed.
+        if (context.record().getStatus() == MedicalRecordStatus.OPEN) {
+            throw new AppException(ErrorCode.PRINT_RECORD_NOT_CLOSED);
+        }
     }
 }
