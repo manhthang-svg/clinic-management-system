@@ -450,9 +450,10 @@ class StatisticsApiIT extends PostgresIntegrationTest {
 
         try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook =
                      new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(body))) {
-            assertThat(workbook.getNumberOfSheets()).isEqualTo(3);
-            assertThat(workbook.getSheetName(1)).isEqualTo("Lượt khám");
-            assertThat(workbook.getSheetName(2)).isEqualTo("Doanh thu");
+            // UC-33: exactly one sheet per selected report, with no additional cover sheet.
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
+            assertThat(workbook.getSheetName(0)).isEqualTo("Lượt khám");
+            assertThat(workbook.getSheetName(1)).isEqualTo("Doanh thu");
         }
         assertThat(jdbc.queryForObject("""
                 select count(*) from audit_logs
