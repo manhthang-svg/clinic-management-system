@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import technicianApi from './technicianApi';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { isServiceCheckedIn, serviceForAction, groupStatusOf, performErrorMessage } from './technicianData';
+import { isServiceCheckedIn, serviceForAction, groupStatusOf, performErrorMessage, PERFORM_MESSAGES } from './technicianData';
 
 /**
  * Hàm tiện ích gom nhóm và thống kê số liệu hàng đợi của phòng CLS:
@@ -108,6 +108,7 @@ export function useTechnicianQueue() {
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [reacceptModalOpen, setReacceptModalOpen] = useState(false);
   const [orderToReaccept, setOrderToReaccept] = useState(null);
+  const [orderToReturn, setOrderToReturn] = useState(null);
   const navigate = useNavigate();
 
   // Debounce tìm kiếm (300ms)
@@ -135,6 +136,9 @@ export function useTechnicianQueue() {
             const defaultRoom = assignedRoom || validRooms[0];
             setCurrentRoomId(defaultRoom.id);
             technicianApi.setActiveRoomId?.(defaultRoom.id);
+          } else {
+            setCurrentRoomId('');
+            technicianApi.setActiveRoomId?.('');
           }
         }
       } catch (err) {
@@ -591,12 +595,8 @@ export function useTechnicianQueue() {
     }
   };
 
-  /**
-   * Thao tác: KTV bấm "Tiếp nhận" (UC-66)
-   * - Luồng xử lý liên tiếp: Gọi acceptOrder (nhận ca vào làm) -> completeOrder (hoàn thành kỹ thuật lấy mẫu/chụp).
-   * - Chuyển dịch vụ sang trạng thái Chờ nhập kết quả (PENDING_RESULT) và rời khỏi hàng đợi.
-   * - Hiển thị toast thông báo kèm nút bấm "Nhập KQ ngay" để chuyển nhanh sang màn hình nhập kết luận.
-   */
+  // UC-65: KTV tiếp nhận, dịch vụ chuyển sang Đang thực hiện và ở lại hàng đợi.
+  // Làm xong kỹ thuật thì KTV bấm "Đã thực hiện" (UC-66) mới sang chờ nhập kết quả.
   const handleStartOrder = async (order, e) => {
     e?.stopPropagation();
     const targetService = manageableService(order);
@@ -604,25 +604,9 @@ export function useTechnicianQueue() {
     try {
       setActionLoadingId(order.id);
       await technicianApi.acceptOrder(targetService.id);
-      try {
-        await technicianApi.completeOrder(targetService.id);
-      } catch (completeErr) {
-        toast.error(performErrorMessage(completeErr));
-        await loadQueue(currentRoomId, { silent: true });
-        return;
-      }
-
-      toast.success(
-        `Đã tiếp nhận & hoàn tất kỹ thuật cho ${order.patientName}!`,
-        {
-          description: `${order.roomServices?.[0]?.serviceName || order.serviceName} • Chuyển sang chờ nhập kết quả`,
-          action: {
-            label: 'Nhập KQ ngay',
-            onClick: () => openResult(targetService),
-          },
-          duration: 5000,
-        }
-      );
+      toast.success(`Đã tiếp nhận bệnh nhân ${order.patientName}!`, {
+        description: `${targetService.serviceName || order.serviceName} • Đang thực hiện`,
+      });
       if (selectedOrder?.id === order.id) {
         setIsDrawerOpen(false);
         setSelectedOrder(null);
@@ -737,7 +721,7 @@ export function useTechnicianQueue() {
         setSelectedOrder(null);
       }
       toast.success(
-        `Đã hoàn tất thực hiện kỹ thuật cho bệnh nhân ${order.patientName}!`,
+        PERFORM_MESSAGES.performed,
         {
           description: `${service.serviceName} • Chuyển sang chờ nhập kết quả`,
           action: {
@@ -756,7 +740,35 @@ export function useTechnicianQueue() {
     }
   };
 
+  const handleOpenReturn = (order) => {
+    if (completableService(order)) setOrderToReturn(order);
+  };
+
+  const handleReturn = async (order, reason) => {
+    const service = completableService(order);
+    if (!service) return;
+    try {
+      setActionLoadingId(order.id);
+      await technicianApi.returnToWaiting(service.id, reason);
+      setOrderToReturn(null);
+      setIsDrawerOpen(false);
+      setSelectedOrder(null);
+      setActiveTab('active_queue');
+      toast.success(PERFORM_MESSAGES.returned);
+      await loadQueue(currentRoomId, { silent: true });
+    } catch (error) {
+      toast.error(performErrorMessage(error));
+      await loadQueue(currentRoomId, { silent: true });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
   return {
+    orderToReturn,
+    setOrderToReturn,
+    handleOpenReturn,
+    handleReturn,
     actionLoadingId,
     activeQueueList,
     activeTab,
