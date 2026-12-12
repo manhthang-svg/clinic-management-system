@@ -823,8 +823,8 @@ public class VisitServiceImpl implements VisitService {
 
     // UC-44 buoc 2-3 (EF-01): dung phong, dung ca moi duoc goi (BR-19, BR-20, BR-55, MSG48)
     /**
-     * BR-19, BR-20: a new patient is called only in the Doctor's shift. Outside it, the Doctor may still call back,
-     * skip or accept again a patient of today who is waiting for the conclusion of a visit assigned to them.
+     * BR-19, BR-20: Chỉ trong ca trực của bác sĩ, bác sĩ mới được gọi bệnh nhân mới. Ngoài ca trực, bác sĩ vẫn có thể gọi lại,
+     * bỏ qua hoặc nhận lại bệnh nhân của ngày hôm nay đang chờ kết thúc lượt khám được chỉ định cho họ.
      */
     private Visit requireCallableVisit(StaffPrincipal principal, UUID visitId) {
         Instant now = clock.instant();

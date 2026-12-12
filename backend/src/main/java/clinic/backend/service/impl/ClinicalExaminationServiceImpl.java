@@ -119,40 +119,54 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
         return toResponse(context, record, examination);
     }
 
-    // UC-47 buoc 5-7: luu kham lam sang (BR-31, BR-98 -> BR-100, BR-119, BR-129)
+    // UC-47 bước 5–7: lưu khám lâm sàng (BR-31, BR-98 → BR-100, BR-119, BR-129).
     @Override
     @Transactional
     public ClinicalExaminationResponse save(
             StaffPrincipal principal, UUID visitId, SaveClinicalExaminationRequest request) {
+        // Kiểm tra quyền sửa lượt đang khám và lấy hồ sơ bệnh án, phiếu khám đã mở.
         AccessContext context = requireEditableVisit(principal, visitId);
         MedicalRecord record = medicalRecordRepository.findByVisitId(visitId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         requireOpen(record);
         ClinicalExamination examination = examinationRepository.findByMedicalRecordId(record.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+
+        // Nếu client gửi phiên bản cũ, yêu cầu tải lại hồ sơ để tránh ghi đè thay đổi mới hơn.
         if (request.version() != null && !request.version().equals(examination.getVersion())) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         }
+
+        // Kiểm tra dữ liệu theo chế độ lưu nháp hoặc lưu và tiếp tục.
+        // Chẩn đoán của nơi giới thiệu chỉ áp dụng cho lượt do cơ sở y tế giới thiệu.
         validateRequest(request);
         String referralDiagnosis = referralDiagnosisFor(context.visit(), request.referralDiagnosis());
         Instant now = clock.instant();
+
+        // Ưu tiên danh sách mã ICD-10. Nếu chỉ gửi trường mã đơn, dùng mã đó làm danh sách một phần tử.
         List<String> requestedCodes = request.preliminaryDiagnosisIcd10Codes() == null
                 ? List.of()
                 : request.preliminaryDiagnosisIcd10Codes();
         if (requestedCodes.isEmpty() && request.preliminaryDiagnosisIcd10Code() != null) {
             requestedCodes = List.of(request.preliminaryDiagnosisIcd10Code());
         }
+
+        // Tra mã theo ngày khám, kiểm tra hiệu lực, mức chi tiết và giới tính áp dụng, rồi loại mã trùng.
         LocalDate examinationDay = LocalDate.ofInstant(now, CLINIC_ZONE);
         List<Icd10> diagnoses = requestedCodes.stream()
                 .map(code -> resolveIcd10(code, context.patient(), examinationDay))
                 .distinct()
                 .toList();
         requireIcd10Diagnosis(request, diagnoses, examinationDay);
+        // Mã đầu tiên được lưu ở trường ICD-10 đại diện. Danh sách đầy đủ được lưu ở các dòng con.
         Icd10 icd10 = diagnoses.isEmpty() ? null : diagnoses.getFirst();
+
+        // Chụp lại dữ liệu trước khi sửa để audit có thể đối chiếu giá trị cũ với giá trị mới.
         VitalSign previousVital = vitalSignRepository.findByMedicalRecordIdAndIsInitialTrue(record.getId())
                 .orElse(null);
         Map<String, Object> oldValues = auditValues(context.visit(), examination, previousVital);
 
+        // Cập nhật lý do khám trên lượt khám và nội dung khám trên phiếu khám lâm sàng.
         context.visit().updateReasonForVisit(normalize(request.reasonForVisit()), now);
         context.visit().updateReferralDiagnosis(referralDiagnosis, now);
         examination.updateClinicalData(
@@ -161,8 +175,9 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
                 normalize(request.preliminaryDiagnosis()), icd10 == null ? null : icd10.getMaicd(),
                 icd10 == null ? null : icd10.getTenicd(), normalize(request.treatmentCarePerformed()),
                 now);
-        // Delete previous rows before inserting the replacement list. Without this flush, Hibernate may insert a
-        // repeated ICD code before executing orphan deletes and violate the per-examination unique constraint.
+
+        // Xóa và flush các dòng ICD-10 cũ trước khi thêm danh sách mới để tránh lỗi trùng mã trong cùng phiếu.
+        // Ghi thứ tự từ 1 theo vị trí mã trong danh sách đã kiểm tra.
         examination.replaceDiagnoses(List.of());
         examinationRepository.flush();
         examination.replaceDiagnoses(java.util.stream.IntStream.range(0, diagnoses.size())
@@ -170,13 +185,17 @@ public class ClinicalExaminationServiceImpl implements ClinicalExaminationServic
                         ids.next(), now, examination, diagnoses.get(index).getMaicd(),
                         diagnoses.get(index).getTenicd(), (short) (index + 1)))
                 .toList());
+
+        // Thay bản ghi sinh hiệu ban đầu của hồ sơ bằng dữ liệu vừa gửi.
         VitalSign savedVital = replaceInitialVitalSign(record, principal.accountId(), request.vitalSigns(), now);
 
+        // Lưu lượt khám và flush phiếu khám để lấy phiên bản mới trước khi ghi audit và dựng response.
         visitRepository.save(context.visit());
         ClinicalExamination saved = examinationRepository.saveAndFlush(examination);
         auditLogService.recordEntityChange(
                 principal.accountId(), saved.getId(), AuditLogAction.UPDATE, EXAMINATION_AUDIT_ENTITY,
                 oldValues, auditValues(context.visit(), saved, savedVital), now);
+        // Trả hồ sơ đã lưu để frontend điền lại form và dùng phiên bản mới cho lần lưu kế tiếp.
         return toResponse(context, record, saved);
     }
 
