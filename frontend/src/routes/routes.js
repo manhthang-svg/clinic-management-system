@@ -91,6 +91,11 @@ export function clinicalExaminationPath(visitId, section = 'clinical') {
   return section === 'clinical' ? base : `${base}/${section}`;
 }
 
+/** Link of the read-only record of one visit (UC-52), e.g. /doctor/medical-records/visits/{visitId}. */
+export function medicalRecordVisitPath(visitId) {
+  return ROUTES.DOCTOR.MEDICAL_RECORD_VISIT_DETAIL.replace(':visitId', encodeURIComponent(visitId));
+}
+
 /** Link of one room's waiting list (UC-42 step 6), e.g. /receptionist/room-queue/{roomId}. */
 export function roomQueuePath(roomId) {
   return `${ROUTES.RECEPTIONIST.ROOM_QUEUE}/${encodeURIComponent(roomId)}`;

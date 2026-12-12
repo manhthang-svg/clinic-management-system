@@ -30,6 +30,7 @@ function renderPage(api) {
       <Routes>
         <Route path="/doctor/examined-patients" element={<ExaminedPatientsPage api={api} today={TODAY} />} />
         <Route path="/doctor/clinical-examination/:visitId" element={<p>Hồ sơ khám</p>} />
+        <Route path="/doctor/medical-records/visits/:visitId" element={<p>Hồ sơ chỉ đọc</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -63,8 +64,18 @@ describe('ExaminedPatientsPage (UC-34)', () => {
     expect(rows[2]).toHaveTextContent('Đang khám');
   });
 
-  it('opens the record of a visit', async () => {
+  it('opens the closed record of a completed visit read-only (UC-52)', async () => {
     const api = { list: vi.fn().mockResolvedValue(result()) };
+    const user = userEvent.setup();
+    renderPage(api);
+
+    await user.click(await screen.findByRole('button', { name: 'Xem hồ sơ Lê Văn Dũng' }));
+
+    expect(await screen.findByText('Hồ sơ chỉ đọc')).toBeInTheDocument();
+  });
+
+  it('opens the examination of a visit still in progress', async () => {
+    const api = { list: vi.fn().mockResolvedValue(result({ content: [visit({ status: 'IN_EXAMINATION' })] })) };
     const user = userEvent.setup();
     renderPage(api);
 

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ClipboardList, FileText, Search, Users } fro
 import { ApiError } from '../../apis/apiError';
 import { examinedPatientApi } from './examinedPatientApi';
 import { PATIENT_GENDER_LABELS, VISIT_STATUS_LABELS } from '../visits/visitData';
-import { clinicalExaminationPath } from '../../routes/routes';
+import { clinicalExaminationPath, medicalRecordVisitPath } from '../../routes/routes';
 import { formatDayLong, formatNumber } from '../statistics/statisticsData';
 import { KpiCard, LoadError, PeriodFilter, RefreshButton } from '../statistics/StatisticsParts';
 import { usePeriod, useStatisticsQuery } from '../statistics/useStatistics';
@@ -178,7 +178,10 @@ export function ExaminedPatientsPage({ api = examinedPatientApi, today = new Dat
                           <td className="py-3 pl-3 text-right">
                             <button
                               type="button"
-                              onClick={() => navigate(clinicalExaminationPath(visit.visitId))}
+                              onClick={() => navigate(visit.status === 'COMPLETED'
+                                // A completed visit has a closed record: open it read-only (UC-52), not the examination.
+                                ? medicalRecordVisitPath(visit.visitId)
+                                : clinicalExaminationPath(visit.visitId))}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#127e7a] border border-[#127e7a]/40 rounded-lg hover:bg-teal-50 cursor-pointer"
                               aria-label={`Xem hồ sơ ${visit.patientName}`}
                             >
