@@ -82,7 +82,7 @@ public class PayOSPaymentServiceImpl implements PayOSPaymentService {
     @Transactional
     // UC-71: tao link / ma QR PayOS cho phieu thu
     @Override
-    public PaymentQrResponse createQr(UUID paymentId) {
+    public PaymentQrResponse createQr(UUID cashierAccountId, UUID paymentId) {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -109,7 +109,9 @@ public class PayOSPaymentServiceImpl implements PayOSPaymentService {
                 && payment.getPayosQrCode() != null
                 && (payment.getPayosExpiredAt() == null
                     || Instant.now().isBefore(payment.getPayosExpiredAt()))) {
-            return toResponse(payment);
+            // UC-71: the Cashier showing the QR now is the one recorded when it is paid
+            payment.assignPayOSCashier(cashierAccountId);
+            return toResponse(paymentRepository.save(payment));
         }
 
         BigDecimal amount = visitSettlement.collectAmount(payment);
@@ -168,6 +170,7 @@ public class PayOSPaymentServiceImpl implements PayOSPaymentService {
                 result.getPaymentLinkId(),
                 Instant.ofEpochSecond(expiredAt)
         );
+        payment.assignPayOSCashier(cashierAccountId);
 
         Payment saved = paymentRepository.save(payment);
         return toResponse(saved);
@@ -357,13 +360,15 @@ public class PayOSPaymentServiceImpl implements PayOSPaymentService {
     private void completePayment(Payment payment) {
         List<Payment> receipts = new java.util.ArrayList<>(List.of(payment));
         receipts.addAll(visitSettlement.companions(payment));
+        // UC-71: every receipt settled by this QR is recorded under the Cashier who showed it
+        UUID cashierAccountId = payment.getCashierAccountId();
         for (Payment receipt : receipts) {
             String receiptNumber = "PT"
                     + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                     .format(DateTimeFormatter.BASIC_ISO_DATE)
                     + "-" + receipt.getPaymentCode();
 
-            receipt.markAsPaidByPayOS(receiptNumber);
+            receipt.markAsPaidByPayOS(receiptNumber, cashierAccountId);
             paymentRepository.save(receipt);
 
             // xu ly sau thu giong thu tai quay, khong co thu ngan
