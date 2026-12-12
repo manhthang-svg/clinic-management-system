@@ -76,6 +76,15 @@ public class DutyShiftConfigServiceImpl implements DutyShiftConfigService {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
+    // UC-85 AF-01 1.3: gio bat dau va ket thuc cua moi ca la bat buoc (server kiem tra lai)
+    private static String requiredTime(String value, String shiftLabel) {
+        if (value == null || value.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập đầy đủ giờ bắt đầu và giờ kết thúc cho " + shiftLabel);
+        }
+        return value.trim();
+    }
+
     // UC-85 buoc 2: gio ca ap dung cho 1 ngay (BR-55)
     @Override
     @Transactional(readOnly = true)
@@ -102,10 +111,12 @@ public class DutyShiftConfigServiceImpl implements DutyShiftConfigService {
     public DutyShiftConfigResponse updateConfig(DutyShiftConfigRequest request, UUID currentUserId) {
         LocalDate monday = toMonday(request.getStartDate());
 
-        String morningStartStr = request.getMorningStartTime() != null ? request.getMorningStartTime().trim() : DEFAULT_MORNING_START;
-        String morningEndStr = request.getMorningEndTime() != null ? request.getMorningEndTime().trim() : DEFAULT_MORNING_END;
-        String afternoonStartStr = request.getAfternoonStartTime() != null ? request.getAfternoonStartTime().trim() : DEFAULT_AFTERNOON_START;
-        String afternoonEndStr = request.getAfternoonEndTime() != null ? request.getAfternoonEndTime().trim() : DEFAULT_AFTERNOON_END;
+        // UC-85 AF-01 1.3: both times of each shift must be entered; the server repeats the check, so a missing time is
+        // refused instead of falling back to the default hours.
+        String morningStartStr = requiredTime(request.getMorningStartTime(), "Ca Sáng");
+        String morningEndStr = requiredTime(request.getMorningEndTime(), "Ca Sáng");
+        String afternoonStartStr = requiredTime(request.getAfternoonStartTime(), "Ca Chiều");
+        String afternoonEndStr = requiredTime(request.getAfternoonEndTime(), "Ca Chiều");
 
         LocalTime morningStart;
         LocalTime morningEnd;
