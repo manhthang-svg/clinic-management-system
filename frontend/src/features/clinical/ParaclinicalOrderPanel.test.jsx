@@ -153,7 +153,7 @@ describe('ParaclinicalOrderPanel (UC-49)', () => {
         const user = userEvent.setup();
         renderPanel(
             { getParaclinicalServices: vi.fn().mockResolvedValue(services), orderParaclinical: vi.fn() },
-            { forVisit: { ...visit, doituongbnLoai: 'BHYT', insuranceCoverageRate: 80, insuranceScopeTotal: 400000, coPaymentExemptionThreshold: 351000 } },
+            { forVisit: { ...visit, doituongbnLoai: 'BHYT', insuranceCoverageRate: 80, insuranceScopeTotal: 400000, coPaymentExemptionThreshold: 379500 } },
         );
 
         await user.click(await screen.findByRole('checkbox', { name: 'Chọn Siêu âm ổ bụng' }));
@@ -166,7 +166,7 @@ describe('ParaclinicalOrderPanel (UC-49)', () => {
         expect(screen.getByTestId('cls-insurance-total')).toHaveTextContent('35.120');
         expect(screen.getByTestId('cls-total')).toHaveTextContent('214.880');
         expect(screen.getByTestId('cls-exemption-note')).toHaveTextContent(
-            'Bệnh nhân có thể phải trả ít hơn nếu tổng chi phí BHYT của lượt khám dưới 15% mức lương cơ sở: 351.000 đ.');
+            'Bệnh nhân có thể phải trả ít hơn nếu tổng chi phí BHYT của lượt khám dưới 15% mức lương cơ sở: 379.500 đ.');
     });
 
     it('removes a selected service from the selection table', async () => {
@@ -303,14 +303,14 @@ describe('paraclinicalOrder helpers', () => {
 
     it('covers min(insurance price, clinic price) × rate with a coverage rate (BR-27)', () => {
         const cheaper = [{ id: 'x', clinicPrice: 80000, insurancePrice: 90000 }];
-        const aboveThreshold = { cardRate: 95, scopeTotal: 400000, threshold: 351000 };
+        const aboveThreshold = { cardRate: 95, scopeTotal: 400000, threshold: 379500 };
         expect(estimate(cheaper, ['x'], aboveThreshold)).toMatchObject({ insuranceAmount: 76000, patientAmount: 4000 });
         expect(estimate(services, ['s3'], aboveThreshold)).toMatchObject({ insuranceAmount: 0, patientAmount: 50000 });
     });
 
     it("always estimates with the card's rate, even below 15% of the base salary (BR-27)", () => {
-        const coverage = { cardRate: 80, scopeTotal: 0, threshold: 351000 };
-        // 43 900 is far below 351 000, but the estimate still applies the card's 80%.
+        const coverage = { cardRate: 80, scopeTotal: 0, threshold: 379500 };
+        // 43 900 is far below 379 500, but the estimate still applies the card's 80%.
         expect(estimate(services, ['s1'], coverage)).toMatchObject({ appliedRate: 80, insuranceAmount: 35120 });
     });
 
