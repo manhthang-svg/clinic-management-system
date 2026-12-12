@@ -541,15 +541,14 @@ export function useDepartmentManagement({ accountApi, currentAdmin, onChangePass
             active: formData.status === 'ACTIVE',
             version: formData.version,
           });
+          const newName = res?.name ?? formData.name;
           setItems((prev) =>
-            prev.map((i) =>
-              i.id === editingItem.id && i.unitType === 'DEPARTMENT'
-                ? {
-                    ...i,
-                    ...res,
-                  }
-                : i
-            )
+            prev.map((i) => {
+              if (i.id === editingItem.id && i.unitType === 'DEPARTMENT') return { ...i, ...res };
+              // The rooms of the renamed department show its new name at once, like the room filter does.
+              if (i.unitType === 'ROOM' && i.departmentId === editingItem.id) return { ...i, departmentName: newName };
+              return i;
+            })
           );
           toast.success(`Đã cập nhật chuyên khoa "${formData.name}" thành công!`);
         } else {
