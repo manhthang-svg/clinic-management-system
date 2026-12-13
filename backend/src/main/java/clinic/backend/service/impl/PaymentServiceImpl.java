@@ -276,14 +276,15 @@ public class PaymentServiceImpl implements PaymentService {
                         .map(StaffAccount::getFullName)
                         .orElse(null);
         // ten phong kham in tren dau phieu
-        String facilityName = clinicFacilityRepository.findCurrent()
-                .map(ClinicFacility::getTenCskcb)
-                .orElse(null);
+        ClinicFacility facility = clinicFacilityRepository.findCurrent().orElse(null);
 
         // tra du lieu de FE dung phieu, STT chi co voi phi kham
         return new ReceiptPrintResponse(
                 reprint,
-                facilityName,
+                facility != null ? facility.getTenCskcb() : null,
+                facility != null ? facility.getDiachi() : null,
+                facility != null ? facility.getSodienthoai() : null,
+                facility != null ? facility.getMaCskcb() : null,
                 cashierName,
                 visit != null ? visit.getDoituongbnLoai() : null,
                 visit != null ? visit.getInsuranceCoverageRate() : null,

@@ -89,6 +89,9 @@ class ConclusionPrintServiceImplTest {
         lenient().when(conclusionRepository.findByMedicalRecordId(record.getId())).thenReturn(Optional.of(conclusion));
         ClinicFacility facility = mock(ClinicFacility.class);
         lenient().when(facility.getTenCskcb()).thenReturn("Phòng khám METPH");
+        lenient().when(facility.getMaCskcb()).thenReturn("01234");
+        lenient().when(facility.getDiachi()).thenReturn("25 Trần Hưng Đạo");
+        lenient().when(facility.getSodienthoai()).thenReturn("02439421234");
         lenient().when(clinicFacilityRepository.findCurrent()).thenReturn(Optional.of(facility));
         Room room = mock(Room.class);
         lenient().when(room.getRoomName()).thenReturn("Phòng khám Nội 1");
@@ -102,6 +105,9 @@ class ConclusionPrintServiceImplTest {
 
         assertThat(slip.visitCode()).isEqualTo("DK0000000123");
         assertThat(slip.facility().name()).isEqualTo("Phòng khám METPH");
+        assertThat(slip.facility().code()).isEqualTo("01234");
+        assertThat(slip.facility().address()).isEqualTo("25 Trần Hưng Đạo");
+        assertThat(slip.facility().phone()).isEqualTo("02439421234");
         assertThat(slip.patient().patientCode()).isEqualTo("BN001");
         assertThat(slip.patient().gender()).isEqualTo("Nam");
         assertThat(slip.patient().address()).isEqualTo("12 Lê Lợi, Hà Nội");

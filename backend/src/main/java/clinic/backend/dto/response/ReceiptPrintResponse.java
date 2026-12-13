@@ -11,6 +11,9 @@ import clinic.backend.enums.VisitDoituongbnLoai;
 public record ReceiptPrintResponse(
         boolean reprint,
         String facilityName,
+        String facilityAddress,
+        String facilityPhone,
+        String facilityCode,
         String cashierName,
         VisitDoituongbnLoai visitType,
         Short coverageRate,

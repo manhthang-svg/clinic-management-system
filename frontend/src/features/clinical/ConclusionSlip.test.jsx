@@ -7,7 +7,7 @@ describe('ConclusionSlip (UC-57)', () => {
     it('shows the closed-record conclusion without a "Bản sao" mark (PO 26/11/2026)', () => {
         render(<ConclusionSlip slip={{
             printedAt: '2026-11-18T02:30:00Z',
-            facility: { name: 'Phòng khám Đa khoa A', address: '1 Lê Lợi', phone: '0281234567' },
+            facility: { name: 'Phòng khám Đa khoa A', address: '1 Lê Lợi', phone: '0281234567', code: '79001' },
             patient: {
                 fullName: 'Hoàng Thị Mai', patientCode: 'BN00012345', gender: 'Nữ',
                 birthDate: '1988-06-14', address: 'Hà Nội',
@@ -26,6 +26,9 @@ describe('ConclusionSlip (UC-57)', () => {
         }} />);
 
         const sheet = screen.getByRole('article', { name: 'Phiếu kết luận khám bệnh' });
+        expect(sheet).toHaveTextContent('Địa chỉ: 1 Lê Lợi');
+        expect(sheet).toHaveTextContent('Điện thoại: 0281234567');
+        expect(sheet).toHaveTextContent('Mã cơ sở KBCB: 79001');
         expect(sheet).not.toHaveTextContent('BẢN SAO');
         // Tieu de "Kết luận", khong con quoc hieu; ma luot kham kem ma vach
         expect(screen.getByRole('heading', { name: 'Kết luận' })).toBeInTheDocument();

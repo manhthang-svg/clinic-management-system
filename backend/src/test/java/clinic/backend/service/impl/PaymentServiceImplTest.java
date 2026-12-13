@@ -233,6 +233,10 @@ class PaymentServiceImplTest {
 
     @Test
     void printsTheExaminationReceiptWithTheVisitNumberAndLogsIt() {
+        var facility = new clinic.backend.entity.ClinicFacility(UUID.randomUUID(), "01234", "Phòng khám Test",
+                "25 Trần Hưng Đạo", "02439421234", "01234/HNO-GPHĐ",
+                clinic.backend.enums.FacilityOrganizationForm.PHONG_KHAM_DA_KHOA, NOW);
+        when(clinicFacilityRepository.findCurrent()).thenReturn(Optional.of(facility));
         UUID cashierId = UUID.randomUUID();
         Payment payment = examinationFee("HD1");
         payment.markAsPaid(PaymentMethod.CASH, cashierId, "PT20261028-HD1");
@@ -244,6 +248,10 @@ class PaymentServiceImplTest {
         var receipt = service.prepareReceiptPrint(cashierId, payment.getId());
 
         assertThat(receipt.reprint()).isFalse();
+        assertThat(receipt.facilityName()).isEqualTo("Phòng khám Test");
+        assertThat(receipt.facilityAddress()).isEqualTo("25 Trần Hưng Đạo");
+        assertThat(receipt.facilityPhone()).isEqualTo("02439421234");
+        assertThat(receipt.facilityCode()).isEqualTo("01234");
         assertThat(receipt.visitQueueNumber()).isEqualTo(5);
         assertThat(receipt.payment().receiptNumber()).isEqualTo("PT20261028-HD1");
         verify(auditLogService).recordBusinessChange(
