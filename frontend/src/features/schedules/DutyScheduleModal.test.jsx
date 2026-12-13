@@ -25,12 +25,13 @@ function renderModal(props) {
   );
 }
 
-describe('DutyScheduleModal (UC-97 Chỉnh sửa ca trực)', () => {
+describe('DutyScheduleModal (UC-87 Chỉnh sửa ca trực)', () => {
   it('shows who assigned the shift, read-only, in the Admin edit dialog (SRS 15.3)', () => {
     renderModal({ initialData: shift });
 
     expect(screen.getByRole('heading', { name: 'Chỉnh sửa ca trực' })).toBeInTheDocument();
     expect(screen.getByText('Người phân công:')).toHaveTextContent('Người phân công: Administrator');
+    expect(screen.getByText('Không có ghi chú')).toBeVisible();
   });
 
   it('has no assigner line for a new assignment', () => {

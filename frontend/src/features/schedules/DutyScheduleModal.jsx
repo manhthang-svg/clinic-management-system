@@ -224,6 +224,9 @@ function DutyScheduleModalContent({
                   isPast ? 'bg-slate-50 cursor-not-allowed opacity-80' : ''
                 }`}
               />
+              {formData.id && !formData.notes?.trim() && (
+                <p className="mt-1 text-xs text-slate-500">Không có ghi chú</p>
+              )}
             </div>
 
             {/* SRS 15.3: "Người phân công" is read-only in the edit dialog of an assigned shift. */}
