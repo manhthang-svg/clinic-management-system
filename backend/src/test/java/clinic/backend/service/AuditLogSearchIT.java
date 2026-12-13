@@ -36,4 +36,19 @@ class AuditLogSearchIT extends PostgresIntegrationTest {
         assertThat(found.content()).extracting(AuditLogItemResponse::id).contains(row);
         assertThat(none.content()).extracting(AuditLogItemResponse::id).doesNotContain(row);
     }
+
+    @Test
+    void findsTheTargetAccountByUsernameWithoutTreatingPercentAsAWildcard() {
+        UUID target = jdbc.queryForObject("select id from staff_accounts where username = 'lt.nguyenthihong'", UUID.class);
+        UUID row = UUID.randomUUID();
+        jdbc.update("""
+                insert into audit_logs (id, occurred_at, action, entity_type, entity_id, outcome)
+                values (?, now(), 'LOCK', 'staff_accounts', ?, 'SUCCESS')
+                """, row, target);
+        var found = service.search("LT.NGUYENTHIHONG", clinic.backend.enums.AuditLogAction.LOCK,
+                "staff_accounts", null, null, null, 0, 100);
+        var none = service.search("%", null, null, null, null, null, 0, 100);
+        assertThat(found.content()).extracting(AuditLogItemResponse::id).containsExactly(row);
+        assertThat(none.content()).extracting(AuditLogItemResponse::id).doesNotContain(row);
+    }
 }

@@ -51,6 +51,7 @@ public class AuditLogViewServiceImpl implements AuditLogViewService {
     static final int MAX_PAGE_SIZE = 100;
     static final int MAX_KEYWORD_LENGTH = 100;
     static final String PATIENT_ENTITY = "patients";
+    static final String ACCOUNT_ENTITY = "staff_accounts";
 
     private final AuditLogRepository auditLogRepository;
     private final StaffAccountRepository staffAccountRepository;
@@ -197,6 +198,8 @@ public class AuditLogViewServiceImpl implements AuditLogViewService {
         return cb.or(
                 cb.like(cb.lower(root.get("sovaovien")), term, '\\'),
                 root.get("actorAccountId").in(matchingActors),
+                cb.and(cb.equal(root.get("entityType"), ACCOUNT_ENTITY),
+                        root.get("entityId").in(matchingActors)),
                 cb.and(cb.equal(root.get("entityType"), PATIENT_ENTITY),
                         root.get("entityId").in(matchingPatients)));
     }

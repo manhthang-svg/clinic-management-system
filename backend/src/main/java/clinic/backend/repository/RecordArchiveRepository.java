@@ -73,8 +73,8 @@ public interface RecordArchiveRepository extends JpaRepository<RecordArchive, UU
         JOIN Visit v ON mr.visitId = v.id
         JOIN Patient p ON v.patientId = p.id
         WHERE (:category IS NULL OR ra.retentionCategory = :category)
-          AND (:from IS NULL OR ra.expiresOn >= :from)
-          AND (:to IS NULL OR ra.expiresOn <= :to)
+          AND (CAST(:from AS LocalDate) IS NULL OR ra.expiresOn >= :from)
+          AND (CAST(:to AS LocalDate) IS NULL OR ra.expiresOn <= :to)
           AND (
             :keyword IS NULL OR :keyword = ''
             OR LOWER(ra.soluutru) LIKE LOWER(CONCAT('%', :keyword, '%'))
