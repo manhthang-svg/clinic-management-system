@@ -38,7 +38,7 @@ public record ConclusionSlipResponse(
 
     // UC-57: co so in tren phieu (BR-48)
     /** Facility header (UC-77). */
-    public record Facility(String name, String address, String phone) {
+    public record Facility(String name, String address, String phone, String code) {
     }
 
     // UC-57: benh nhan in tren phieu

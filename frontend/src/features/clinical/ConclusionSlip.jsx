@@ -31,6 +31,7 @@ export function ConclusionSlip({ slip }) {
                     <div className="font-bold uppercase">{facility.name}</div>
                     {facility.address && <div className="text-[12px]">Địa chỉ: {facility.address}</div>}
                     {facility.phone && <div className="text-[12px]">Điện thoại: {facility.phone}</div>}
+                    {facility.code && <div className="text-[12px]">Mã cơ sở KBCB: {facility.code}</div>}
                 </div>
                 {slip.visitCode && (
                     <div className="flex shrink-0 flex-col items-center">

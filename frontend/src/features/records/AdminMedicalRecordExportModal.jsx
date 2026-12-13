@@ -31,7 +31,6 @@ export function AdminMedicalRecordExportModal({
     handleExportData,
     handlePurposeChange,
     isExporting,
-    isFormValid,
     markTouched,
     purpose,
     recipientType,
@@ -224,7 +223,7 @@ export function AdminMedicalRecordExportModal({
           <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1 text-emerald-900 animate-in fade-in">
             <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-800">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Đã tải tệp {exportSuccessInfo.format} thành công!</span>
+              <span>Đã kết xuất dữ liệu {exportSuccessInfo.format} thành công.</span>
             </div>
             <p className="text-[10px] text-emerald-700 truncate">
               Tên tệp: <strong>{exportSuccessInfo.fileName}</strong>
@@ -258,7 +257,7 @@ export function AdminMedicalRecordExportModal({
           <button
             type="button"
             onClick={handleExportData}
-            disabled={!isFormValid || isExporting}
+            disabled={isExporting}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-[#127e7a] hover:bg-[#0e6360] rounded-xl transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isExporting ? (

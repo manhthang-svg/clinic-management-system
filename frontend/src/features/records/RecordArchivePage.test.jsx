@@ -93,7 +93,7 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
       expect.objectContaining({ category: 'PSYCHIATRIC' })));
   });
 
-  it('disables download button for LIEN_THONG until facility name is entered, then downloads XML', async () => {
+  it('validates missing facility name on submit, then downloads XML', async () => {
     const user = userEvent.setup();
     window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
     window.URL.revokeObjectURL = vi.fn();
@@ -125,8 +125,10 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
     expect(screen.getByText(/Kết xuất Dữ liệu Bệnh án EMR \(Admin\)/i)).toBeInTheDocument();
 
     const downloadBtn = screen.getByRole('button', { name: /Tải tệp XML/i });
-    // Ban đầu ô tên cơ sở nhận rỗng nên nút Tải tệp bị disable
-    expect(downloadBtn).toBeDisabled();
+    // Bấm tải khi thiếu tên cơ sở để hiện lỗi; không gửi API.
+    expect(downloadBtn).toBeEnabled();
+    await user.click(downloadBtn);
+    expect(medicalRecordApi.exportMedicalRecordData).not.toHaveBeenCalled();
 
     // Nhập tên cơ sở KCB nhận
     const facilityInput = screen.getByLabelText(/Tên cơ sở KCB nhận/i);
@@ -143,7 +145,7 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
       recipient: 'Bệnh viện Đa khoa Tỉnh',
     }));
 
-    expect(await screen.findByText(/Đã tải tệp XML thành công!/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã kết xuất dữ liệu XML thành công./i)).toBeInTheDocument();
     expect(screen.getByText(/sha256-test-hash/i)).toBeInTheDocument();
   });
 
@@ -230,7 +232,9 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
     await user.click(repRadio);
 
     const downloadBtn = screen.getByRole('button', { name: /Tải tệp XML/i });
-    expect(downloadBtn).toBeDisabled();
+    expect(downloadBtn).toBeEnabled();
+    await user.click(downloadBtn);
+    expect(medicalRecordApi.exportMedicalRecordData).not.toHaveBeenCalled();
 
     // Nhập họ tên người đại diện
     const repNameInput = screen.getByLabelText(/Họ và tên người đại diện/i);
@@ -243,7 +247,9 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
 
     // Thông báo lỗi CCCD hiển thị
     expect(await screen.findByText(/Số CCCD phải gồm đúng 12 chữ số/i)).toBeInTheDocument();
-    expect(downloadBtn).toBeDisabled();
+    expect(downloadBtn).toBeEnabled();
+    await user.click(downloadBtn);
+    expect(medicalRecordApi.exportMedicalRecordData).not.toHaveBeenCalled();
 
     // Nhập đủ 12 chữ số hợp lệ
     await user.clear(repCccdInput);
@@ -327,8 +333,10 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
     await user.selectOptions(purposeSelect, 'CO_QUAN_CO_THAM_QUYEN');
 
     const downloadBtn = screen.getByRole('button', { name: /Tải tệp XML/i });
-    // Ban đầu chưa nhập đủ nên nút bị disable
-    expect(downloadBtn).toBeDisabled();
+    // Bấm tải khi thiếu dữ liệu để hiện lỗi; không gửi API.
+    expect(downloadBtn).toBeEnabled();
+    await user.click(downloadBtn);
+    expect(medicalRecordApi.exportMedicalRecordData).not.toHaveBeenCalled();
 
     // Chọn loại cơ quan
     const typeSelect = screen.getByLabelText(/Loại cơ quan/i);
@@ -364,7 +372,7 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
       documentNotes: 'Phục vụ điều tra vụ án',
     }));
 
-    expect(await screen.findByText(/Đã tải tệp XML thành công!/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã kết xuất dữ liệu XML thành công./i)).toBeInTheDocument();
     expect(screen.getByText(/sha256-cq-hash/i)).toBeInTheDocument();
   });
 
@@ -408,7 +416,9 @@ describe('RecordArchivePage (UC-79 & UC-80 / BR-43)', () => {
 
     // Trường nhập chi tiết loại cơ quan xuất hiện
     expect(screen.getByLabelText(/Chi tiết loại cơ quan/i)).toBeInTheDocument();
-    expect(downloadBtn).toBeDisabled();
+    expect(downloadBtn).toBeEnabled();
+    await user.click(downloadBtn);
+    expect(medicalRecordApi.exportMedicalRecordData).not.toHaveBeenCalled();
 
     // Nhập các trường thông tin bắt buộc
     fireEvent.change(screen.getByLabelText(/Chi tiết loại cơ quan/i), { target: { value: 'Cơ quan Thi hành án dân sự' } });

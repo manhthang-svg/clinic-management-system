@@ -141,6 +141,7 @@ export function RoomTable({
                           {room.name}
                         </span>
                       </div>
+                      <p className="mt-1 text-[11px] text-slate-500">{room.headPerson || 'Chưa phân công'}</p>
                     </td>
 
                     {/* Chuyên khoa */}

@@ -84,7 +84,7 @@ public class ConclusionPrintServiceImpl implements ConclusionPrintService {
                 printedAt,
                 printedBy,
                 new ConclusionSlipResponse.Facility(
-                        facility.getTenCskcb(), facility.getDiachi(), facility.getSodienthoai()),
+                        facility.getTenCskcb(), facility.getDiachi(), facility.getSodienthoai(), facility.getMaCskcb()),
                 new ConclusionSlipResponse.PatientInfo(
                         patient.getMabenhnhan(), patient.getHoten(), patient.getNgaysinh(),
                         gender(patient.getGioitinh()), text(PrescriptionPayloadBuilder.address(patient)),

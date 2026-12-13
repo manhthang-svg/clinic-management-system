@@ -23,6 +23,9 @@ export function PaymentReceipt({ receipt }) {
         <article aria-label="Phiếu thu" className="payment-receipt-print rounded-2xl border border-slate-200 bg-white p-6 text-xs text-slate-900">
             <header className="text-center">
                 <p className="text-sm font-bold uppercase">{receipt.facilityName || 'Phòng khám'}</p>
+                {receipt.facilityAddress && <p>Địa chỉ: {receipt.facilityAddress}</p>}
+                {receipt.facilityPhone && <p>Điện thoại: {receipt.facilityPhone}</p>}
+                {receipt.facilityCode && <p>Mã cơ sở KBCB: {receipt.facilityCode}</p>}
                 <h2 className="mt-1 text-base font-extrabold uppercase">Phiếu thu – {TYPE_LABEL[payment.type]}</h2>
                 <p className="mt-0.5">Số phiếu: <strong className="font-mono">{payment.receiptNumber}</strong></p>
                 {receipt.reprint && <p className="mt-1 font-extrabold text-rose-700">BẢN SAO</p>}

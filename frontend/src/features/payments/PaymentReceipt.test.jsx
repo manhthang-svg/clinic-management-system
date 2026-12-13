@@ -7,6 +7,9 @@ import { PRINT_MSG, printErrorMessage } from './paymentData';
 const base = {
     reprint: false,
     facilityName: 'Phòng khám Đa khoa METPH',
+    facilityAddress: '25 Trần Hưng Đạo',
+    facilityPhone: '02439421234',
+    facilityCode: '01234',
     cashierName: 'Thu ngân A',
     visitType: 'DV',
     coverageRate: null,
@@ -33,6 +36,9 @@ describe('PaymentReceipt (UC-72, PF-06)', () => {
 
         const receipt = screen.getByRole('article', { name: 'Phiếu thu' });
         expect(within(receipt).getByText('Phòng khám Đa khoa METPH')).toBeInTheDocument();
+        expect(within(receipt).getByText('Địa chỉ: 25 Trần Hưng Đạo')).toBeInTheDocument();
+        expect(within(receipt).getByText('Điện thoại: 02439421234')).toBeInTheDocument();
+        expect(within(receipt).getByText('Mã cơ sở KBCB: 01234')).toBeInTheDocument();
         expect(within(receipt).getByText('PT20261103-HD0000000002')).toBeInTheDocument();
         expect(within(receipt).getByText('Phòng siêu âm 2 (Tầng 2 – P202) – STT 3')).toBeInTheDocument();
         expect(within(receipt).getByText('Chưa có phòng thực hiện')).toBeInTheDocument();
