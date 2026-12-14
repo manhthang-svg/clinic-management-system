@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, CircleAlert, Eye, EyeOff, LoaderCircle, WifiOff } from 'lucide-react';
+import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, WifiOff } from 'lucide-react';
 import { ApiError } from '../../apis/apiError';
 import { Button } from '../../components/Button';
 import { toast } from 'sonner';
-import { DAY, KEYSTROKE_BEAT_MS, NIGHT, PLETH, RESP, STATUS, SUCCESS_BEAT_MS, errorMessage, greeting, isNight } from './loginData';
+import { DAY, KEYSTROKE_BEAT_MS, NIGHT, PLETH, RESP, STATUS, errorMessage, greeting, isNight } from './loginData';
 import { useNow, useOnline, usePageHidden } from './useLogin';
 import { ClinicMark } from './ClinicMark';
 import { EcgLine } from './EcgLine';
@@ -12,8 +12,7 @@ import { MonitorWave } from './MonitorWave';
 
 /**
  * UC-1 Log In.
- * `onLogin(username, password)` signs in; it may resolve to a `proceed` callback, which the page calls
- * once the success beat has played (the app keeps this screen up until then).
+ * `onLogin(username, password)` signs in; the app moves on to the signed-in screen as soon as it resolves.
  */
 export function LoginPage({ onLogin, notice = '' }) {
     const [username, setUsername] = useState('');
@@ -23,7 +22,6 @@ export function LoginPage({ onLogin, notice = '' }) {
     const [error, setError] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [flatline, setFlatline] = useState(false);
-    const [success, setSuccess] = useState(null);
     const [capsLock, setCapsLock] = useState(false);
     const [kick, setKick] = useState(false);
     const [shake, setShake] = useState(false);
@@ -41,14 +39,6 @@ export function LoginPage({ onLogin, notice = '' }) {
     }, []);
 
     useEffect(() => () => clearTimeout(kickTimer.current), []);
-
-    useEffect(() => {
-        if (!success) {
-            return undefined;
-        }
-        const timer = setTimeout(success.proceed, SUCCESS_BEAT_MS);
-        return () => clearTimeout(timer);
-    }, [success]);
 
     /** Each keystroke makes the heartbeat jump briefly, and brings a flatlined monitor back. */
     function beat() {
@@ -74,10 +64,7 @@ export function LoginPage({ onLogin, notice = '' }) {
         setError(null);
         setFlatline(false);
         try {
-            const proceed = await onLogin(username.trim(), password);
-            if (typeof proceed === 'function') {
-                setSuccess({ proceed });
-            }
+            await onLogin(username.trim(), password);
         }
         catch (cause) {
             if (cause instanceof ApiError
@@ -101,7 +88,7 @@ export function LoginPage({ onLogin, notice = '' }) {
         }
     }
 
-    const mode = success ? 'success' : flatline ? 'flat' : !online ? 'offline' : submitting ? 'fast' : 'idle';
+    const mode = flatline ? 'flat' : !online ? 'offline' : submitting ? 'fast' : 'idle';
     const status = STATUS[mode];
     const fieldClass = (invalid, extra = '') => [
         'peer h-14 w-full rounded-xl border px-4 pt-5 pb-1.5 text-[15px] outline-none! transition-[background-color,border-color,box-shadow] duration-200',
@@ -119,7 +106,7 @@ export function LoginPage({ onLogin, notice = '' }) {
         'relative min-h-screen w-full overflow-hidden transition-colors duration-700',
         "font-['Be_Vietnam_Pro',system-ui,sans-serif]",
         theme.main,
-        mode === 'fast' || mode === 'success' ? 'monitor-fast' : '',
+        mode === 'fast' ? 'monitor-fast' : '',
         hidden ? 'monitor-paused' : '',
     ].join(' ');
 
@@ -216,7 +203,7 @@ export function LoginPage({ onLogin, notice = '' }) {
                         </div>
                       </div>
 
-                      {(error || (notice && !success)) && (
+                      {(error || notice) && (
                         <div className={`flex items-start gap-2.5 rounded-xl border-l-[3px] px-3.5 py-3 text-sm font-medium leading-snug ${theme.errorBox}`} role="alert">
                           <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>
                           <span>{error || notice}</span>
@@ -230,14 +217,12 @@ export function LoginPage({ onLogin, notice = '' }) {
                         </div>
                       )}
 
-                      <Button type="submit" className={`group relative mt-1 h-12 w-full gap-2 overflow-hidden rounded-xl bg-gradient-to-r text-[15px] font-semibold text-white focus-visible:ring-[#127E7A] disabled:opacity-100 ${success
-                            ? 'from-[#1F9D68] to-[#19693C] shadow-[0_10px_24px_-8px_rgb(25_105_60/0.6)] disabled:text-white'
-                            : `from-[#127E7A] to-[#0E6B67] shadow-[0_10px_24px_-8px_rgb(14_107_103/0.6)] hover:shadow-[0_14px_28px_-8px_rgb(14_107_103/0.7)] disabled:bg-none disabled:shadow-none ${theme.buttonDisabled}`}`} disabled={submitting || success !== null || !online || username.trim() === '' || password.trim() === ''}>
+                      <Button type="submit" className={`group relative mt-1 h-12 w-full gap-2 overflow-hidden rounded-xl bg-gradient-to-r text-[15px] font-semibold text-white focus-visible:ring-[#127E7A] disabled:opacity-100 from-[#127E7A] to-[#0E6B67] shadow-[0_10px_24px_-8px_rgb(14_107_103/0.6)] hover:shadow-[0_14px_28px_-8px_rgb(14_107_103/0.7)] disabled:bg-none disabled:shadow-none ${theme.buttonDisabled}`} disabled={submitting || !online || username.trim() === '' || password.trim() === ''}>
                         {/* Light sweep on hover */}
                         <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent opacity-0 transition-all duration-700 ease-out group-hover:left-full group-hover:opacity-100 group-disabled:hidden" aria-hidden="true"/>
                         {submitting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true"/>}
-                        {success ? 'Đăng nhập thành công' : submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
-                        {success ? <Check className="h-4 w-4" aria-hidden="true"/> : !submitting && <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"/>}
+                        {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                        {!submitting && <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true"/>}
                       </Button>
                     </form>
                   </section>

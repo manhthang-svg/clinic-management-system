@@ -1,7 +1,5 @@
 import { ApiError } from '../../apis/apiError';
 
-/** How long the success beat plays before the app moves on to the signed-in screen. */
-export const SUCCESS_BEAT_MS = 600;
 /** How long one keystroke makes the heartbeat jump. */
 export const KEYSTROKE_BEAT_MS = 180;
 
@@ -27,7 +25,6 @@ export const STATUS = {
     fast: { label: 'Đang xác thực…', dot: '#F59E0B', blink: true },
     flat: { label: 'Xác thực thất bại', dot: '#EF4444', blink: false },
     offline: { label: 'Mất kết nối', dot: '#94A3B8', blink: false },
-    success: { label: 'Đã xác thực', dot: '#22C55E', blink: false },
 };
 
 export function errorMessage(error) {
@@ -48,7 +45,7 @@ export function errorMessage(error) {
 export const DAY = {
     main: 'bg-[#F4FAF9] text-[#142534]',
     grid: 'rgb(18 126 122 / 0.11)',
-    ecg: { idle: '#127E7A', fast: '#127E7A', flat: '#E15B5B', success: '#1F9D68', offline: '#9AA9B2' },
+    ecg: { idle: '#127E7A', fast: '#127E7A', flat: '#E15B5B', offline: '#9AA9B2' },
     resp: '#1F9D68',
     pleth: '#0D9488',
     waveOpacity: 0.28,
@@ -74,7 +71,7 @@ export const DAY = {
 export const NIGHT = {
     main: 'bg-[#0A1820] text-[#E6F1F5]',
     grid: 'rgb(45 212 191 / 0.08)',
-    ecg: { idle: '#2DD4BF', fast: '#2DD4BF', flat: '#F87171', success: '#86EFAC', offline: '#52646D' },
+    ecg: { idle: '#2DD4BF', fast: '#2DD4BF', flat: '#F87171', offline: '#52646D' },
     resp: '#34D399',
     pleth: '#5EEAD4',
     waveOpacity: 0.35,
@@ -125,7 +122,6 @@ export function ecgPath(amp) {
 
 export const ECG = {
     beating: ecgPath(1),
-    strong: ecgPath(1.3),
     kick: ecgPath(1.9),
     weak: ecgPath(0.35),
     flat: ecgPath(0),
@@ -169,6 +165,5 @@ export function ecgShape(mode, kick) {
     if (mode === 'flat') return ECG.flat;
     if (mode === 'offline') return ECG.weak;
     if (kick) return ECG.kick;
-    if (mode === 'success') return ECG.strong;
     return ECG.beating;
 }

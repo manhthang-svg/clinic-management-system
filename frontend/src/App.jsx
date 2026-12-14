@@ -51,7 +51,6 @@ export function App({
   const [profile, setProfile] = useState(null);
   const [profileError, setProfileError] = useState('');
   const [notice, setNotice] = useState(null);
-  const [holdingLogin, setHoldingLogin] = useState(false);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -92,7 +91,7 @@ export function App({
     );
   }
 
-  if (session.status === 'anonymous' || holdingLogin) {
+  if (session.status === 'anonymous') {
     const isPublicPaymentResult =
       location.pathname.startsWith('/payment/result') ||
       location.pathname.startsWith('/payment/success') ||
@@ -110,9 +109,7 @@ export function App({
       );
     }
 
-    if (session.status === 'anonymous' && (
-      location.pathname !== ROUTES.LOGIN || location.search || location.hash
-    )) {
+    if (location.pathname !== ROUTES.LOGIN || location.search || location.hash) {
       return <Navigate to={ROUTES.LOGIN} replace />;
     }
 
@@ -120,18 +117,8 @@ export function App({
       <LoginPage
         notice={session.reason === 'expired' ? 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.' : ''}
         onLogin={async (username, password) => {
-          // Keep the login screen up after sign-in until it has played its success beat.
-          setHoldingLogin(true);
-          try {
-            const loggedInSession = await sessionManager.login(username, password);
-            return () => {
-              setHoldingLogin(false);
-              navigate(homePathForRole(loggedInSession.account?.role), { replace: true });
-            };
-          } catch (error) {
-            setHoldingLogin(false);
-            throw error;
-          }
+          const loggedInSession = await sessionManager.login(username, password);
+          navigate(homePathForRole(loggedInSession.account?.role), { replace: true });
         }}
       />
     );
