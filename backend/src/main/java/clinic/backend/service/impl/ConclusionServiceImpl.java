@@ -107,53 +107,63 @@ public class ConclusionServiceImpl implements ConclusionService {
         return toResponse(context, conclusion);
     }
 
-    // UC-56 buoc 5-8: luu ket luan (BR-31, BR-47, BR-51, BR-106, BR-119)
+    // UC-56: Lưu nội dung kết luận vào bệnh án đang mở. Việc đóng bệnh án diễn ra ở bước xác nhận.
     @Override
     @Transactional
     public ConclusionResponse save(StaffPrincipal principal, UUID visitId, SaveConclusionRequest request) {
+        // Kiểm tra quyền của bác sĩ trên lượt khám và lấy bệnh án đang mở cùng thông tin bệnh nhân.
         Context context = guard.require(principal, visitId);
         Instant now = clock.instant();
+        // Tìm kết luận theo ID bệnh án để biết cần tạo mới hay cập nhật.
         Conclusion conclusion = conclusionRepository.findByMedicalRecordId(context.record().getId())
                 .orElse(null);
+        // Nếu client gửi version cũ, báo xung đột để tránh ghi đè dữ liệu đã được sửa.
         if (conclusion != null && request.version() != null && !request.version().equals(conclusion.getVersion())) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         }
 
+        // Chuẩn hóa các trường văn bản và kiểm tra chẩn đoán, hướng điều trị, lời dặn bắt buộc.
         String diagnosis = text(request.diagnosis(), "diagnosis", true);
         String treatmentPlan = text(request.treatmentPlan(), "treatmentPlan", true);
         String advice = text(request.advice(), "advice", true);
         String summary = text(request.summary(), "summary", false);
         String note = text(request.note(), "note", false);
-        // Kết quả điều trị: optional free text (V63), e.g. nothing to assess yet at a first visit.
+        // Kết quả điều trị, tóm tắt và ghi chú có thể để trống.
         String result = text(request.treatmentResult(), "treatmentResult", false);
 
-        // Chẩn đoán is the Doctor's own free text (CV 365 III.13); the codes come from the ICD-10 pickers below.
+        // Kiểm tra mã ICD-10 chính và mã bệnh kèm theo hiệu lực trong ngày và thông tin bệnh nhân.
         LocalDate day = LocalDate.ofInstant(now, CLINIC_ZONE);
         Icd10 main = mainDiagnosis(request, context.patient(), day);
         List<Icd10> secondary = secondaryDiagnoses(request.secondaryIcd10Codes(), main, context.patient(), day);
+        // Sau khi đơn thuốc đã được liên thông chấp nhận, giữ nguyên bộ mã chẩn đoán đã lưu.
         if (conclusion != null && diagnosesLocked(context.record()) && diagnosesChanged(conclusion, main, secondary)) {
             throw new AppException(ErrorCode.CONCLUSION_DIAGNOSES_LOCKED);
         }
 
+        // Lấy dữ liệu trước khi sửa để ghi nhật ký. Nếu chưa có kết luận thì tạo bản ghi cho bệnh án.
         Map<String, Object> oldValues = conclusion == null ? Map.of() : auditValues(conclusion);
         if (conclusion == null) {
             conclusion = new Conclusion(ids.next(), now, context.record().getId());
         }
+        // Ghi nội dung kết luận, mã chính, bác sĩ thực hiện và thời điểm lưu.
         conclusion.record(principal.accountId(), diagnosis, main.getMaicd(), main.getTenicd(), treatmentPlan,
                 result, advice, summary, note, now);
-        // Remove the old codes first so a code kept in the list does not hit the per-conclusion unique constraint.
+        // Xóa các dòng mã bệnh kèm cũ và flush trước để mã được giữ lại không vướng ràng buộc duy nhất.
         conclusion.replaceSecondaryDiagnoses(List.of());
         conclusion = conclusionRepository.saveAndFlush(conclusion);
+        // Tạo lại danh sách mã bệnh kèm theo đúng thứ tự được gửi lên, bắt đầu từ 1.
         Conclusion owner = conclusion;
         conclusion.replaceSecondaryDiagnoses(java.util.stream.IntStream.range(0, secondary.size())
                 .mapToObj(index -> new ConclusionSecondaryDiagnosis(
                         ids.next(), now, owner, secondary.get(index).getMaicd(), secondary.get(index).getTenicd(),
                         (short) (index + 1)))
                 .toList());
+        // Lưu kết luận cùng danh sách mã bệnh kèm mới, rồi ghi nhật ký tạo hoặc cập nhật.
         Conclusion saved = conclusionRepository.saveAndFlush(conclusion);
         auditLogService.recordEntityChange(
                 principal.accountId(), saved.getId(), oldValues.isEmpty() ? AuditLogAction.CREATE : AuditLogAction.UPDATE,
                 AUDIT_ENTITY, oldValues, auditValues(saved), now);
+        // Đóng gói kết luận đã lưu, gồm version mới, để frontend cập nhật form.
         return toResponse(context, saved);
     }
 

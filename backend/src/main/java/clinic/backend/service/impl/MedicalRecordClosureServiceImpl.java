@@ -94,30 +94,35 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
                 conclusion != null && pending == 0 && prescriptionOk);
     }
 
-    // UC-58 buoc 4-8: dong ho so, hoan thanh luot, luu tru (BR-15, BR-27, BR-30, BR-32, BR-37, BR-42, BR-44, BR-47, BR-126)
+    // UC-58: Xác nhận kết luận, hoàn tất lượt khám, khóa và lưu trữ bệnh án.
     @Override
     @Transactional
     public ConclusionConfirmationResponse confirm(
             StaffPrincipal principal, UUID visitId, ConfirmConclusionRequest request) {
-        // Lock the visit first, so the end-of-day job, a paraclinical cancellation or a second click wait (BR-58-08).
+        // BR-58-08: Khóa dòng lượt khám để tuần tự hóa các thao tác cùng lấy khóa, ví dụ hai lần xác nhận.
         visitRepository.findByIdForUpdate(visitId);
+        // Kiểm tra lại quyền của bác sĩ, trạng thái lượt khám và bệnh án còn mở.
         Context context = guard.require(principal, visitId);
+        // Đọc loại hồ sơ lưu trữ để xác định thời hạn lưu. Mặc định là STANDARD nếu bỏ trống.
         RecordArchiveRetentionCategory category = retentionCategory(request);
         Visit visit = context.visit();
         MedicalRecord record = context.record();
 
-        // BR-58-01, in order; BR-58-02.
+        // BR-58-01: Phải có kết luận đã lưu trước khi đóng hồ sơ.
         Conclusion conclusion = conclusionRepository.findByMedicalRecordId(record.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.CLOSE_CONCLUSION_REQUIRED));
+        // BR-58-02: Nếu kết luận đã đổi từ lúc mở hộp thoại, yêu cầu tải lại trước khi xác nhận.
         if (request == null || request.conclusionVersion() == null
                 || !request.conclusionVersion().equals(conclusion.getVersion())) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         }
+        // Kiểm tra lại toàn bộ dịch vụ CLS. Dòng đã hoàn thành hoặc đã hủy không tính là dang dở.
         int pending = pendingParaclinical(record);
         if (pending > 0) {
             throw new AppException(ErrorCode.CLOSE_PARACLINICAL_RESULTS_PENDING,
                     Map.of("count", Integer.toString(pending)));
         }
+        // Nếu có đơn thuốc, đơn phải được hệ thống liên thông chấp nhận trước khi đóng hồ sơ.
         Prescription prescription = prescriptionRepository.findByMedicalRecordId(record.getId()).orElse(null);
         if (prescription != null && prescription.getLienthongStatus() != PrescriptionLienthongStatus.ACCEPTED) {
             throw new AppException(ErrorCode.PRESCRIPTION_NOT_ACCEPTED,
@@ -126,26 +131,31 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
 
         Instant now = clock.instant();
         String oldVisitStatus = visit.getStatus().name();
-        // BR-58-03: the last repricing; the rate is fixed once the visit is completed.
+        // BR-58-03: Tính lại quyền lợi BHYT lần cuối trước khi hoàn tất lượt khám.
         insuranceCoverageService.recalculate(visit);
 
+        // Sinh số lưu trữ từ số vào viện và kiểm tra số đó chưa được sử dụng.
         String soluutru = ARCHIVE_NUMBER_PREFIX + visit.getSovaovien();
         if (recordArchiveRepository.existsBySoluutru(soluutru)) {
             throw new IllegalStateException("Archive number already used: " + soluutru);
         }
+        // Lấy ngày đóng theo giờ phòng khám rồi ghi ngày ra viện vào kết luận.
         LocalDate closingDate = LocalDate.ofInstant(now, RetentionRules.CLINIC_ZONE);
         conclusion.discharge(closingDate, now);
         conclusionRepository.save(conclusion);
+        // Chuyển lượt khám sang COMPLETED và lưu thời điểm hoàn tất.
         visit.complete(now);
         visitRepository.save(visit);
+        // Chuyển bệnh án sang LOCKED, ghi người đóng, thời điểm đóng và số lưu trữ.
         record.close(principal.accountId(), soluutru, now);
         MedicalRecord closed = medicalRecordRepository.saveAndFlush(record);
 
-        // BR-58-06: package, store, export log and archive row.
+        // BR-58-06: Tính hạn lưu trữ, đóng gói bệnh án và ghi tệp lưu trữ.
         LocalDate expiresOn = RetentionRules.expiresOn(now, category.retentionYears());
         byte[] content = packageBuilder.build(new Closing(
                 visit, context.patient(), closed, conclusion, context.doctor(), soluutru, now, category, expiresOn));
         StoredPackage stored = archiveStore.store(closingDate.getYear(), soluutru, content);
+        // Lưu nhật ký xuất và bản ghi lưu trữ trong DB kèm vị trí tệp và mã kiểm tra SHA-256.
         ExportLog exportLog = exportLogRepository.save(ExportLog.archivePackage(
                 ids.next(), closed.getId(), visit.getSovaovien(), stored.uri(), stored.sha256(),
                 ArchivePackageBuilder.SPEC_VERSION, principal.accountId(), now));
@@ -153,12 +163,12 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
                 ids.next(), closed.getId(), soluutru, exportLog.getId(), stored.uri(), stored.sha256(), category,
                 expiresOn, now));
 
-        // BR-58-09: the Doctor's electronic confirmation, tied to the package hash.
+        // BR-58-09: Lưu xác nhận điện tử của bác sĩ, gắn với phiên bản bệnh án và mã SHA-256 của gói.
         recordSignatureRepository.save(RecordSignature.staffElectronicConfirmation(
                 ids.next(), now, closed.getId(), closed.getVersion(), stored.sha256(), principal.accountId(),
                 ArchivePackageBuilder.staffName(context.doctor())));
 
-        // BR-58-07. The audit service needs the same fields on both sides; a field that had no value is null.
+        // BR-58-07: Ghi nhật ký khóa hồ sơ với các trường trước và sau khi đóng. Trường chưa có giá trị dùng null.
         Map<String, Object> oldValues = new LinkedHashMap<>();
         oldValues.put("status", "OPEN");
         oldValues.put("closedAt", null);
@@ -175,6 +185,7 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
         newValues.put("retentionYears", category.retentionYears());
         auditLogService.recordEntityChange(principal.accountId(), closed.getId(), AuditLogAction.LOCK,
                 RECORD_AUDIT_ENTITY, oldValues, newValues, now);
+        // Ghi thêm nhật ký xuất hồ sơ để tra lại gói lưu trữ và ngày hết hạn.
         Map<String, Object> exportValues = new LinkedHashMap<>();
         exportValues.put("soluutru", soluutru);
         exportValues.put("packageUri", stored.uri());
@@ -183,11 +194,12 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
         auditLogService.recordBusinessChange(principal.accountId(), AuditLogAction.EXPORT, ARCHIVE_AUDIT_ENTITY,
                 archive.getId(), visit.getSovaovien(), exportValues, now);
 
-        // UC-57, UC-60, UC-62 are printed once the record is closed (PO 23/11/2026): what there is to print.
+        // UC-57, UC-60, UC-62: Lấy ID lịch tái khám còn ở trạng thái đã hẹn để frontend hiện nút in giấy hẹn.
         UUID followUpAppointmentId = followUpRepository.findByMedicalRecordId(closed.getId())
                 .filter(FollowUpAppointment::isScheduled)
                 .map(FollowUpAppointment::getId)
                 .orElse(null);
+        // Trả trạng thái lượt khám, thông tin lưu trữ và các ID cần thiết để hiển thị tùy chọn in.
         return new ConclusionConfirmationResponse(visit.getId(), visit.getSovaovien(), visit.getStatus().name(),
                 now, soluutru, category.name(), category.retentionYears(), expiresOn,
                 prescription == null ? null : prescription.getId(), followUpAppointmentId);

@@ -9,7 +9,7 @@ import { formForSave, resultToForm } from '../technician/useResultForm';
 import { cancelErrorMessage, cancelledMessage, isPrintable } from './clinicalData';
 import { PrintOrderButton } from './ParaclinicalOrderSlip';
 
-// UC-54 EF-02, UC-55 EF-02: MSG80 when the order list or a result cannot be loaded.
+// UC-54, UC-55: Thông báo khi tải danh sách chỉ định hoặc phiếu kết quả thất bại.
 const LOAD_FAILED = 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.';
 const RESULT_LOAD_FAILED = LOAD_FAILED;
 // UC-54 EF-01: không phải bác sĩ của lượt khám thì backend trả 403 (MSG13).
@@ -19,13 +19,13 @@ const REASON_LENGTH = 'Lý do hủy từ 5 đến 500 ký tự.';
 const thClass = 'whitespace-nowrap px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500';
 const tdClass = 'px-3 py-2.5 align-middle';
 
-// BR-25: tu khi KTV tiep nhan (ke ca da lam xong, cho nhap ket qua) bac si thay "Dang thuc hien".
+// BR-25: Dịch vụ đang chờ nhập kết quả vẫn hiện là “Đang thực hiện” trên màn bác sĩ.
 function statusLabel(detail) {
     if (detail.status === 'PENDING_RESULT') return SERVICE_STATUS_LABELS.IN_PROGRESS;
     return SERVICE_STATUS_LABELS[detail.status] ?? '—';
 }
 
-// UC-54 buoc 2: "dd/MM/yyyy HH:mm" theo gio phong kham, vd "06/12/2026 02:26"
+// UC-54: Hiển thị thời điểm chỉ định theo giờ phòng khám, định dạng ngày/tháng/năm giờ:phút.
 function formatDateTime(value) {
     if (!value) return '—';
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -36,7 +36,7 @@ function formatDateTime(value) {
     return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
-/** BR-25, BR-41: the Doctor gives the mandatory reason before a refused service is cancelled. */
+// BR-25, BR-41: Khi bệnh nhân từ chối dịch vụ, hộp thoại yêu cầu bác sĩ nhập lý do hủy.
 function CancelServiceDialog({ detail, api, onClose, onCancelled, onRefused }) {
     const reasonId = useId();
     const [reason, setReason] = useState('');
@@ -44,6 +44,7 @@ function CancelServiceDialog({ detail, api, onClose, onCancelled, onRefused }) {
     const [error, setError] = useState('');
     const trimmed = reason.trim();
 
+    // Kiểm tra lý do rồi gọi API hủy theo ID của dòng dịch vụ đang chọn.
     const handleSubmit = async (event) => {
         event.preventDefault();
         if (trimmed.length < 5) { // BR-97
@@ -55,7 +56,7 @@ function CancelServiceDialog({ detail, api, onClose, onCancelled, onRefused }) {
         try {
             onCancelled(await api.cancelParaclinicalService(detail.id, trimmed));
         } catch (err) {
-            // UC-51 EF-02: paid or accepted meanwhile, so the dialog closes and the list is refreshed.
+            // UC-51: Nếu backend báo dịch vụ không còn được hủy, đóng hộp thoại và tải lại danh sách.
             if (err?.errorResponse?.code === 'PARACLINICAL_SERVICE_NOT_CANCELLABLE') {
                 onRefused(cancelErrorMessage(err));
                 return;
@@ -112,13 +113,15 @@ function CancelServiceDialog({ detail, api, onClose, onCancelled, onRefused }) {
 }
 
 /**
- * Submitted results by service: each is requested once (a failed request may be tried again), and `ready` gives a
- * result that has already arrived.
+ * Lưu yêu cầu tải và kết quả theo ID chi tiết chỉ định. Tải trước và mở phiếu dùng chung yêu cầu.
+ * Nếu tải thất bại, xóa mục đó để lần mở sau có thể gọi lại API.
  */
 function createResultCache(resultApi) {
     const entries = new Map();
     return {
+        // Trả phiếu đã tải xong để component xem kết quả hiển thị ngay.
         ready: (detailId) => entries.get(detailId)?.order ?? null,
+        // Dùng lại Promise nếu dịch vụ này đã có yêu cầu tải trong bộ nhớ.
         load(detailId) {
             if (!entries.has(detailId)) {
                 const entry = {};
@@ -133,17 +136,15 @@ function createResultCache(resultApi) {
     };
 }
 
-/**
- * The submitted result of one service, shown exactly as the technician prints it (UC-68 ResultPrintView, read-only).
- * Hidden when printing, so it never mixes into the order slip.
- */
+// UC-68: Xem nội dung kết quả của một dịch vụ bằng mẫu in dùng ở màn kỹ thuật viên.
 function ResultPreview({ detailId, results }) {
-    // A result loaded before (prefetched or opened earlier) shows at once, without a loading step.
+    // Nếu kết quả đã được tải trước hoặc từng mở, lấy ngay từ bộ nhớ để hiển thị.
     const [state, setState] = useState(() => {
         const ready = results.ready(detailId);
         return ready ? { loading: false, order: ready, error: '' } : { loading: true, order: null, error: '' };
     });
 
+    // Nếu cần chờ kết quả, cập nhật màn xem khi yêu cầu tải trả về.
     useEffect(() => {
         if (!state.loading) return undefined;
         let active = true;
@@ -170,9 +171,11 @@ function ResultPreview({ detailId, results }) {
     );
 }
 
+// Hiển thị một phiếu chỉ định và từng dòng dịch vụ, kèm thao tác in, xem kết quả hoặc hủy khi được phép.
 function OrderCard({ order, api, results, onCancel }) {
-    // The service whose result is open below its row.
+    // openId là ID của dòng đang mở phiếu kết quả bên dưới.
     const [openId, setOpenId] = useState(null);
+    // Bấm lại dòng đang mở thì thu gọn. Bấm dòng khác thì chuyển sang kết quả của dòng đó.
     const toggle = (detail) => setOpenId((current) => (current === detail.id ? null : detail.id));
 
     return (
@@ -184,7 +187,7 @@ function OrderCard({ order, api, results, onCancel }) {
                 </div>
                 <div className="flex flex-col items-end gap-2">
                     <p className="text-xs text-slate-500">Chỉ định lúc {formatDateTime(order.createdAt)}</p>
-                    {/* UC-50 EF-03: no print button for a cancelled order or one whose services are all cancelled. */}
+                    {/* UC-50: Chỉ hiện nút in khi phiếu đủ điều kiện theo isPrintable(). */}
                     {isPrintable(order) && <PrintOrderButton orderId={order.id} api={api} className="text-right" />}
                 </div>
             </header>
@@ -202,7 +205,7 @@ function OrderCard({ order, api, results, onCancel }) {
                     </thead>
                     <tbody>
                         {order.details.map((detail) => {
-                            // A service with a submitted result opens it below its row.
+                            // Chỉ dòng COMPLETED cho phép mở phiếu kết quả ngay dưới dòng đó.
                             const hasResult = detail.status === 'COMPLETED';
                             const open = openId === detail.id;
                             return (
@@ -267,8 +270,8 @@ function OrderCard({ order, api, results, onCancel }) {
 }
 
 /**
- * UC-49: the paraclinical orders already made for a visit. BR-25, BR-41: the Doctor cancels a service the patient
- * refused while no Technician has accepted it and its receipt is unpaid.
+ * Nội dung tab Danh sách đã chỉ định của bác sĩ. Lấy các phiếu CLS theo visitId của lượt khám.
+ * Bác sĩ theo dõi trạng thái từng dịch vụ, xem kết quả đã gửi, in phiếu hoặc hủy dịch vụ đủ điều kiện.
  */
 export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = defaultResultApi, onCancelled }) {
     const [orders, setOrders] = useState([]);
@@ -276,16 +279,17 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
     const [error, setError] = useState('');
     const [cancelling, setCancelling] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
-    // Submitted results, loaded once per service: reopening a result shows it at once.
+    // Tạo bộ nhớ kết quả dùng chung cho các phiếu hiển thị trong danh sách này.
     const [results] = useState(() => createResultCache(resultApi));
 
+    // Tải danh sách khi mở tab, đổi lượt khám hoặc cần làm mới sau thao tác hủy.
     useEffect(() => {
         const controller = new AbortController();
         api.getParaclinicalOrders(visitId, controller.signal)
             .then((response) => {
-                // UC-54 step 2: the newest order slip first.
+                // UC-54: Sắp các phiếu mới tạo lên đầu danh sách.
                 setOrders([...(response ?? [])].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))));
-                // Load every submitted result in the background, so opening one needs no wait.
+                // Tải trước kết quả của các dịch vụ COMPLETED để bác sĩ mở xem nhanh hơn.
                 (response ?? []).forEach((item) => item.details
                     ?.filter((detail) => detail.status === 'COMPLETED')
                     .forEach((detail) => results.load(detail.id).catch(() => {})));
@@ -300,6 +304,7 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
         return () => controller.abort();
     }, [api, visitId, reloadKey, results]);
 
+    // Hủy thành công thì đóng hộp thoại, tải lại danh sách và báo kết quả cho trang cha.
     const handleCancelled = (result) => {
         setCancelling(null);
         toast.success(cancelledMessage(result)); // MSG70, shown for a few seconds like the other screens
@@ -307,6 +312,7 @@ export function ParaclinicalOrderList({ visitId, api = visitApi, resultApi = def
         onCancelled?.(result);
     };
 
+    // Khi backend từ chối vì dịch vụ hết điều kiện hủy, báo lỗi và tải lại trạng thái mới.
     const handleRefused = (message) => {
         setCancelling(null);
         toast.error(message); // MSG30

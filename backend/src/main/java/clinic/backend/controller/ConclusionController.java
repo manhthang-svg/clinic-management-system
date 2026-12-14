@@ -64,6 +64,7 @@ public class ConclusionController {
     }
 
     // UC-58 buoc 4-8: dong ho so, hoan thanh luot, luu tru (BR-15, BR-27, BR-30, BR-32, BR-37, BR-42, BR-44, BR-47, BR-126)
+    // MedicalRecordClosureServiceImpl.confirm()
     @PostMapping("/visits/{visitId}/commands/confirm")
     @Operation(summary = "UC-58: xác nhận kết luận, đóng và lưu trữ hồ sơ, lượt khám hoàn thành")
     public ApiResponse<ConclusionConfirmationResponse> confirm(

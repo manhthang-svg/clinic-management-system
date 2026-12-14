@@ -310,6 +310,8 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         boolean releaseNow = visit.getDoituongbnLoai() == VisitDoituongbnLoai.BHYT
                 || payment.getStatus() == PaymentStatus.FEE_EXEMPT;
         if (releaseNow) {
+            // Lớp này thực hiện việc chuyển phiếu sang RELEASED, đưa các dòng dịch vụ 
+            // vào WAITING và lưu phòng cho từng dòng khi phân được phòng
             paymentCompletionService.releaseOrder(savedOrder);
         }
 
