@@ -1,113 +1,132 @@
 -- Demo server data only; not a Flyway migration. Run through deploy/seed-duty-schedules.ps1.
 --
--- Fills the duty schedule (UC-85 -> UC-89) from Monday of the current week (Vietnam time) for :weeks weeks:
--- every day Monday-Sunday, both shifts (MORNING, AFTERNOON), every ACTIVE room gets exactly one staff member.
--- The pattern depends only on the weekday and the shift, so every week repeats the same roster.
+-- Default roster (UC-85 -> UC-89): one fixed person per room, on duty in that room for both shifts (MORNING,
+-- AFTERNOON) every day Monday-Sunday, from today to the end of week :weeks (week 1 = the current week, Vietnam
+-- time). The roster is the same every week.
 --
--- Who is put in a room (the rules of DutyScheduleServiceImpl):
---   * EXAMINATION rooms take an ACTIVE Doctor, PARACLINICAL rooms an ACTIVE Technician.
---   * First choice: the staff currently assigned to that room (staff_room_assignments, removed_at IS NULL), so
---     DoctorShiftCheck lets them work (it needs duty room = assigned room). Several assigned staff take turns
---     slot by slot (Mon morning, Mon afternoon, Tue morning, ...).
---   * A room nobody is assigned to takes an ACTIVE Doctor/Technician who has no room assignment, round-robin.
---     They show as on duty (registration finds the room's doctor) but cannot call patients until an Admin
---     assigns them the room (UC-15). The report at the end lists these rooms.
+-- Who is the person of a room:
+--   * EXAMINATION rooms take an ACTIVE Doctor, PARACLINICAL rooms an ACTIVE Technician (DutyScheduleServiceImpl).
+--   * The person must be assigned to that room (staff_room_assignments, removed_at IS NULL): DoctorShiftCheck lets
+--     staff work only in their assigned room. Of several assigned staff, the one assigned longest is kept.
 --
--- Only empty slots are filled: an existing schedule entry (made by an Admin or a previous run) is never changed
--- or deleted, and the unique constraints (one person per room and shift, one shift per person) are respected by
--- ON CONFLICT DO NOTHING. Running it again is safe. One transaction: on any error nothing is written.
+-- :replace = 1 (deploy/seed-duty-schedules.ps1 -Replace) rebuilds the roster:
+--   1. A room nobody is assigned to gets a spare person of the right role: first one with no room, then one who is
+--      not the kept person of their room. Their old assignment is ended and a new one starts now, done in the name
+--      of the first ACTIVE Admin (as UC-15 would). No audit log row is written for these moves.
+--   2. Every duty entry from tomorrow to the end of the window is deleted (today is kept: shifts may be running).
+--   3. The roster is filled.
+-- :replace = 0 (default, the weekly task) only fills empty slots: nothing is deleted or moved, Admin edits stay.
+--
+-- One transaction: on any error nothing is written. Temp tables live until psql exits.
 
 \set ON_ERROR_STOP on
 \if :{?weeks}
 \else
 \set weeks 4
 \endif
+\if :{?replace}
+\else
+\set replace 0
+\endif
 
 BEGIN;
 
-CREATE TEMP TABLE duty_seed_plan ON COMMIT DROP AS
-WITH first_day AS (
-    SELECT date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS d
+CREATE TEMP TABLE duty_seed_window AS
+SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS today,
+       date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + (:weeks * 7 - 1) AS last_day;
+
+CREATE TEMP TABLE duty_seed_room AS
+SELECT r.id AS room_id,
+       r.maphongkham AS room_code,
+       CASE r.type WHEN 'EXAMINATION' THEN 'DOCTOR' ELSE 'TECHNICIAN' END AS role
+FROM rooms r
+WHERE r.status = 'ACTIVE' AND r.type IN ('EXAMINATION', 'PARACLINICAL');
+
+-- The kept person of each room: the ACTIVE staff of the right role assigned to it longest.
+CREATE VIEW pg_temp.duty_seed_primary AS
+SELECT DISTINCT ON (dr.room_id) dr.room_id, s.id AS staff_id
+FROM duty_seed_room dr
+JOIN staff_room_assignments a ON a.room_id = dr.room_id AND a.removed_at IS NULL
+JOIN staff_accounts s ON s.id = a.staff_account_id AND s.status = 'ACTIVE' AND s.role = dr.role
+ORDER BY dr.room_id, a.assigned_at, s.username;
+
+\if :replace
+
+CREATE TEMP TABLE duty_seed_move AS
+WITH uncovered AS (
+    SELECT dr.room_id, dr.role, row_number() OVER (PARTITION BY dr.role ORDER BY dr.room_code) AS k
+    FROM duty_seed_room dr
+    WHERE NOT EXISTS (SELECT 1 FROM duty_seed_primary p WHERE p.room_id = dr.room_id)
 ),
-days AS (
-    SELECT g::date AS work_date, extract(isodow FROM g)::int - 1 AS day_idx
-    FROM first_day,
-         generate_series(first_day.d::timestamp, (first_day.d + (:weeks * 7 - 1))::timestamp, interval '1 day') AS g
-),
-shifts AS (
-    SELECT * FROM (VALUES ('MORNING', 0), ('AFTERNOON', 1)) AS s(shift, shift_idx)
-),
-duty_rooms AS (
-    SELECT r.id AS room_id,
-           r.maphongkham AS room_code,
-           CASE r.type WHEN 'EXAMINATION' THEN 'DOCTOR' ELSE 'TECHNICIAN' END AS role
-    FROM rooms r
-    WHERE r.status = 'ACTIVE' AND r.type IN ('EXAMINATION', 'PARACLINICAL')
-),
-assigned AS (
-    SELECT dr.room_id,
-           s.id AS staff_id,
-           row_number() OVER (PARTITION BY dr.room_id ORDER BY s.username) - 1 AS idx,
-           count(*) OVER (PARTITION BY dr.room_id) AS n
-    FROM duty_rooms dr
-    JOIN staff_room_assignments a ON a.room_id = dr.room_id AND a.removed_at IS NULL
-    JOIN staff_accounts s ON s.id = a.staff_account_id AND s.status = 'ACTIVE' AND s.role = dr.role
-),
-uncovered AS (
-    SELECT dr.room_id,
-           dr.role,
-           row_number() OVER (PARTITION BY dr.role ORDER BY dr.room_code) - 1 AS j
-    FROM duty_rooms dr
-    WHERE NOT EXISTS (SELECT 1 FROM assigned a WHERE a.room_id = dr.room_id)
-),
-floaters AS (
+spare AS (
     SELECT s.id AS staff_id,
            s.role,
-           row_number() OVER (PARTITION BY s.role ORDER BY s.username) - 1 AS idx,
-           count(*) OVER (PARTITION BY s.role) AS m
+           a.room_id AS old_room_id,
+           row_number() OVER (PARTITION BY s.role ORDER BY (a.id IS NOT NULL), s.username) AS k
     FROM staff_accounts s
+    LEFT JOIN staff_room_assignments a ON a.staff_account_id = s.id AND a.removed_at IS NULL
     WHERE s.status = 'ACTIVE' AND s.role IN ('DOCTOR', 'TECHNICIAN')
-      AND NOT EXISTS (SELECT 1 FROM staff_room_assignments a
-                      WHERE a.staff_account_id = s.id AND a.removed_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM duty_seed_primary p WHERE p.staff_id = s.id)
 )
-SELECT d.work_date, sh.shift, a.room_id, a.staff_id, false AS floater
-FROM days d
-CROSS JOIN shifts sh
-JOIN assigned a ON a.idx = (d.day_idx * 2 + sh.shift_idx) % a.n
-UNION ALL
--- Uncovered room j takes floater (j + slot) mod m: distinct rooms get distinct floaters in the same slot.
-SELECT d.work_date, sh.shift, u.room_id, f.staff_id, true AS floater
-FROM days d
-CROSS JOIN shifts sh
-JOIN uncovered u ON true
-JOIN floaters f ON f.role = u.role AND u.j < f.m AND f.idx = (u.j + d.day_idx * 2 + sh.shift_idx) % f.m;
+SELECT u.room_id, sp.staff_id, sp.old_room_id
+FROM uncovered u
+JOIN spare sp ON sp.role = u.role AND sp.k = u.k;
+
+CREATE TEMP TABLE duty_seed_admin AS
+SELECT id FROM staff_accounts WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY username LIMIT 1;
+
+-- Fails on ck_staff_room_assignments_removal (and rolls everything back) if there is no ACTIVE Admin.
+UPDATE staff_room_assignments a
+SET removed_at = now(),
+    removed_by_account_id = (SELECT id FROM duty_seed_admin),
+    version = a.version + 1
+FROM duty_seed_move m
+WHERE a.staff_account_id = m.staff_id AND a.removed_at IS NULL;
+
+INSERT INTO staff_room_assignments (id, staff_account_id, room_id, assigned_at, assigned_by_account_id,
+                                    removed_at, removed_by_account_id, version)
+SELECT gen_random_uuid(), m.staff_id, m.room_id, now(), (SELECT id FROM duty_seed_admin), NULL, NULL, 0
+FROM duty_seed_move m;
+
+SELECT s.username, s.full_name, coalesce(o.maphongkham, '-') AS from_room, n.maphongkham AS to_room
+FROM duty_seed_move m
+JOIN staff_accounts s ON s.id = m.staff_id
+LEFT JOIN rooms o ON o.id = m.old_room_id
+JOIN rooms n ON n.id = m.room_id
+ORDER BY n.maphongkham;
+
+DELETE FROM duty_schedules ds
+USING duty_seed_window w
+WHERE ds.work_date > w.today AND ds.work_date <= w.last_day;
+
+\endif
 
 INSERT INTO duty_schedules (id, work_date, shift, staff_account_id, room_id, notes,
                             created_at, updated_at, assigned_by_account_id, version)
-SELECT gen_random_uuid(), p.work_date, p.shift, p.staff_id, p.room_id, NULL, now(), now(), NULL, 0
-FROM duty_seed_plan p
-ORDER BY p.work_date, p.shift, p.room_id
+SELECT gen_random_uuid(), g::date, sh.shift, p.staff_id, p.room_id, NULL, now(), now(), NULL, 0
+FROM duty_seed_window w
+CROSS JOIN generate_series(w.today::timestamp, w.last_day::timestamp, interval '1 day') AS g
+CROSS JOIN (VALUES ('MORNING'), ('AFTERNOON')) AS sh(shift)
+CROSS JOIN duty_seed_primary p
+ORDER BY g, sh.shift, p.room_id
 ON CONFLICT DO NOTHING;
 
--- Report: per room, filled slots out of (7 days x 2 shifts x weeks) and who is on duty.
+-- Report from tomorrow to the end of the window: who is assigned to each room, who is on duty, filled slots.
 SELECT r.maphongkham AS room_code,
        r.phongkham AS room_name,
-       r.type,
-       count(ds.id) AS filled,
-       :weeks * 14 AS slots,
-       coalesce(string_agg(DISTINCT s.full_name, ', '), '-') AS staff,
-       CASE WHEN bool_or(p.floater) THEN 'not assigned to this room (UC-15)' ELSE '' END AS warning
+       (SELECT string_agg(s.username, ', ' ORDER BY s.username)
+        FROM staff_room_assignments a JOIN staff_accounts s ON s.id = a.staff_account_id
+        WHERE a.room_id = r.id AND a.removed_at IS NULL AND s.status = 'ACTIVE') AS assigned,
+       (SELECT string_agg(DISTINCT s.username, ', ')
+        FROM duty_schedules ds JOIN staff_accounts s ON s.id = ds.staff_account_id
+        WHERE ds.room_id = r.id AND ds.work_date > w.today AND ds.work_date <= w.last_day) AS on_duty,
+       (SELECT count(*)
+        FROM duty_schedules ds
+        WHERE ds.room_id = r.id AND ds.work_date > w.today AND ds.work_date <= w.last_day) AS filled,
+       (w.last_day - w.today) * 2 AS slots
 FROM rooms r
-LEFT JOIN duty_schedules ds
-       ON ds.room_id = r.id
-      AND ds.work_date BETWEEN date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-                           AND date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + (:weeks * 7 - 1)
-LEFT JOIN staff_accounts s ON s.id = ds.staff_account_id
-LEFT JOIN duty_seed_plan p
-       ON p.room_id = ds.room_id AND p.work_date = ds.work_date AND p.shift = ds.shift
-      AND p.staff_id = ds.staff_account_id
+CROSS JOIN duty_seed_window w
 WHERE r.status = 'ACTIVE' AND r.type IN ('EXAMINATION', 'PARACLINICAL')
-GROUP BY r.maphongkham, r.phongkham, r.type
 ORDER BY r.type, r.maphongkham;
 
 COMMIT;
