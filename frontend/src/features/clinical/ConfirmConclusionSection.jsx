@@ -6,8 +6,8 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { CLOSE_MSG, RETENTION_CATEGORIES, closeError, closureProblems } from './useConclusionForm';
 
 /**
- * UC-58 Close Medical Record: "Xác nhận kết luận" checks what blocks (BR-58-01), asks MSG27 with the
- * "Loại hồ sơ lưu trữ" (BR-58-06), then closes the record and completes the visit in one action (BR-32).
+ * UC-58: Kiểm tra điều kiện đóng hồ sơ, mở hộp thoại chọn loại lưu trữ rồi gửi yêu cầu xác nhận.
+ * Backend khóa bệnh án và hoàn tất lượt khám khi yêu cầu xác nhận thành công.
  */
 export function ConfirmConclusionSection({ visitId, saved, dirty, api = defaultVisitApi, onClosed, onOpenPrescription }) {
     const categoryId = useId();
@@ -17,17 +17,20 @@ export function ConfirmConclusionSection({ visitId, saved, dirty, api = defaultV
     const [category, setCategory] = useState('STANDARD');
     const [dialogError, setDialogError] = useState('');
 
+    // Khi bác sĩ bấm Xác nhận kết luận trên trang, gọi GET để kiểm tra điều kiện đóng hồ sơ.
     const start = async () => {
         setProblems([]);
         setChecking(true);
         try {
             const result = await api.getConclusionClosure(visitId);
+            // Kiểm tra đã lưu kết luận, còn dịch vụ CLS dang dở hay không và đơn thuốc đã được chấp nhận nếu có.
             const found = closureProblems(result);
             if (found.length) {
                 setProblems(found);
             } else {
                 setCategory('STANDARD');
                 setDialogError('');
+                // Có dữ liệu check thì ConfirmModal mới mở. Giữ version kết luận để gửi ở bước sau.
                 setCheck(result);
             }
         } catch (error) {
@@ -37,6 +40,7 @@ export function ConfirmConclusionSection({ visitId, saved, dirty, api = defaultV
         }
     };
 
+    // Khi bác sĩ bấm Xác nhận trong hộp thoại, gửi POST kèm version kết luận và loại lưu trữ.
     const confirm = async () => {
         setDialogError('');
         try {
@@ -44,11 +48,13 @@ export function ConfirmConclusionSection({ visitId, saved, dirty, api = defaultV
                 conclusionVersion: check?.conclusionVersion ?? null,
                 retentionCategory: category,
             });
+            // Backend đã đóng hồ sơ. Đóng hộp thoại và trả kết quả cho trang cha để hiển thị phần in.
             setCheck(null);
             toast.success(CLOSE_MSG.closed(result?.visitCode ?? '')); // MSG130
             onClosed?.(result);
         } catch (error) {
             const problem = closeError(error);
+            // Lỗi loại lưu trữ hiện trong hộp thoại để bác sĩ chọn lại. Các lỗi khác hiện trên trang.
             if (problem.key === 'category') {
                 setDialogError(problem.message);
             } else {
@@ -58,6 +64,7 @@ export function ConfirmConclusionSection({ visitId, saved, dirty, api = defaultV
         }
     };
 
+    // Chỉ cho kiểm tra khi kết luận đã lưu, form không có thay đổi chưa lưu và không có lần kiểm tra nào đang chạy.
     const disabled = !saved || dirty || checking;
     return (
         <section aria-label="Xác nhận kết luận" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

@@ -312,6 +312,7 @@ export default function ClinicalExaminationPage() {
                 />
             ) : shownSection === 'paraclinical' ? (
                 // UC-49: sau khi chỉ định, lượt khám chuyển sang Chờ cận lâm sàng nên phiếu khám đóng lại (MSG67).
+                // render giao diện chỉ định cls
                 <ParaclinicalOrderPanel visit={visit} initialServices={servicesRequest?.promise} blocked={saving} preliminaryDiagnosis={form.diagnoses.map((item) => item.name).join('; ')} onCancel={() => setActiveSection('clinical')} onCreated={(order) => { toast.success(createdMessage(order)); goToWaitingList(); }} />
             ) : <><div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
                 <fieldset disabled={readOnly} className="min-w-0 space-y-3">
