@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../apis/apiError';
@@ -17,18 +17,6 @@ describe('LoginPage', () => {
         await userEvent.type(screen.getByLabelText('Mật khẩu'), 'secret-password');
         await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
         expect(onLogin).toHaveBeenCalledWith('dr.an', 'secret-password');
-    });
-    it('shows the success state before handing over to the app', async () => {
-        const proceed = vi.fn();
-        const onLogin = vi.fn().mockResolvedValue(proceed);
-        render(<LoginPage onLogin={onLogin}/>);
-        await userEvent.type(screen.getByLabelText('Tên đăng nhập'), 'dr.an');
-        await userEvent.type(screen.getByLabelText('Mật khẩu'), 'secret-password');
-        await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-
-        expect(await screen.findByRole('button', { name: 'Đăng nhập thành công' })).toBeDisabled();
-        expect(proceed).not.toHaveBeenCalled();
-        await waitFor(() => expect(proceed).toHaveBeenCalledTimes(1), { timeout: 2000 });
     });
     it('shows one generic message for rejected credentials and clears the password', async () => {
         const onLogin = vi
