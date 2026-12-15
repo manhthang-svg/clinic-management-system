@@ -403,7 +403,7 @@ public class VisitServiceImpl implements VisitService {
                 .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority()));
     }
 
-    // UC-43 buoc 2-8, UC-45 buoc 2-5: hang cho cua bac si (BR-14, BR-15, BR-18, BR-19, BR-21, BR-55, BR-110)
+    // UC-43, UC-45: Lấy hàng chờ của phòng bác sĩ, áp dụng bộ lọc của tab và trả dữ liệu phân trang.
     @Override
     @Transactional(readOnly = true)
     public DoctorQueueResponse getDoctorQueue(
@@ -415,10 +415,13 @@ public class VisitServiceImpl implements VisitService {
             VisitStatus interruptedStage,
             int page,
             int size) {
+        // Bộ lọc giai đoạn lúc bỏ qua chỉ áp dụng cho tab Đã bỏ qua và phải là giai đoạn chờ hợp lệ.
         validateInterruptedStageFilter(tab, interruptedStage);
+        // Dùng ngày và giờ của phòng khám để lấy hàng chờ hôm nay và kiểm tra ca trực.
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, CLINIC_ZONE);
         LocalTime localTime = LocalTime.ofInstant(now, CLINIC_ZONE);
+        // Xác thực tài khoản bác sĩ và tìm phòng khám đang hoạt động mà bác sĩ được phân công.
         StaffAccount doctor = staffAccountRepository.findById(principal.accountId())
                 .filter(account -> account.getRole() == Role.DOCTOR && account.canAuthenticate())
                 .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
@@ -429,15 +432,21 @@ public class VisitServiceImpl implements VisitService {
                 .filter(candidate -> candidate.getStatus() == ActivationStatus.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.ROOM_ASSIGNMENT_REQUIRED));
 
+        // Lấy các lượt khám trong ngày của phòng theo những trạng thái thuộc hàng chờ bác sĩ.
         List<Visit> visits = visitRepository.findAllByRoomIdAndQueueDateAndStatusIn(
                 room.getId(), today, DOCTOR_QUEUE_STATUSES);
+        // Tải thông tin bệnh nhân theo lô để ghép tên, mã và các thông tin hiển thị vào từng dòng.
         Map<UUID, Patient> patientsById = patientRepository.findAllById(
                         visits.stream().map(Visit::getPatientId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(Patient::getId, patient -> patient));
+
+        // Lấy dữ liệu chuyển phòng để hiển thị và thời điểm thu phí khám để sắp hàng chờ lượt dịch vụ.
         Map<UUID, VisitTransfer> latestTransfers = latestTransfers(visits, room.getId());
         Map<UUID, Instant> paymentTimes = examinationPaymentTimes(visits);
         Map<UUID, String> sourceRoomNames = sourceRoomNames(latestTransfers.values());
 
+        // Chuyển mỗi lượt khám thành một dòng trả về, rồi sắp xếp toàn bộ hàng chờ theo nghiệp vụ.
+        // Với lượt chờ khám, ưu tiên ca ưu tiên trước, sau đó xét thời điểm vào hàng và số thứ tự.
         List<DoctorQueueItemResponse> allItems = visits.stream()
                 .map(visit -> toDoctorQueueItem(
                         visit,
@@ -448,6 +457,8 @@ public class VisitServiceImpl implements VisitService {
                 .sorted((left, right) -> compareDoctorQueueItems(left, right, paymentTimes))
                 .toList();
 
+        // Lọc theo tab, mức ưu tiên, đối tượng khám, giai đoạn bỏ qua và từ khóa trước khi phân trang.
+        // Từ khóa được bỏ khoảng trắng hai đầu và chuyển về chữ thường để so khớp.
         String normalizedKeyword = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
         List<DoctorQueueItemResponse> filtered = allItems.stream()
                 .filter(item -> matchesTab(item, tab))
@@ -456,6 +467,8 @@ public class VisitServiceImpl implements VisitService {
                 .filter(item -> interruptedStage == null || item.status() == interruptedStage)
                 .filter(item -> matchesKeyword(item, normalizedKeyword))
                 .toList();
+
+        // API đếm trang từ 0. Cắt dữ liệu của trang hiện tại và tính tổng trang trên danh sách đã lọc.
         int fromIndex = (int) Math.min((long) page * size, filtered.size());
         int toIndex = Math.min(fromIndex + size, filtered.size());
         int totalPages = filtered.isEmpty() ? 0 : (int) Math.ceil((double) filtered.size() / size);
@@ -463,6 +476,8 @@ public class VisitServiceImpl implements VisitService {
                 filtered.subList(fromIndex, toIndex),
                 new PageResponse.PageMetadata(page, size, filtered.size(), totalPages));
 
+        // Trả thông tin phòng, bác sĩ, ca trực, thời điểm cập nhật và dữ liệu trang hiện tại.
+        // Các bộ đếm và ID lượt chờ khám đứng đầu lấy từ allItems trước khi áp dụng bộ lọc giao diện.
         return new DoctorQueueResponse(
                 room.getId(), room.getRoomCode(), room.getRoomName(),
                 staffDisplayName(doctor.getAcademicTitle(), doctor.getFullName()),

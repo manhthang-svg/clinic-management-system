@@ -16,7 +16,6 @@ vi.mock('./technicianApi', () => {
     setActiveRoomId: vi.fn(),
     getPendingResults: vi.fn(),
     getCompletedResults: vi.fn(),
-    returnToWaiting: vi.fn(),
   };
   return { technicianApi: api, default: api };
 });
@@ -57,6 +56,22 @@ describe('ParaclinicalResultListPage – tabs Chờ nhập kết quả / Đã ho
     expect(screen.getByRole('tab', { name: 'Chờ nhập kết quả' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Chưa có ca cận lâm sàng nào cần nhập kết quả.')).toBeInTheDocument();
     expect(technicianApi.getCompletedResults).not.toHaveBeenCalled();
+  });
+
+  it('keeps the room sent by the queue when opening the pending results tab', async () => {
+    technicianApi.getRooms.mockResolvedValue([
+      { id: 'room-default', code: 'P.104', name: 'Phòng mặc định', isAssigned: true },
+      { id: 'room-1', code: 'P.105', name: 'Phòng Siêu âm 01', isAssigned: true },
+    ]);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/technician/results', state: { roomId: 'room-1', tab: 'PENDING' } }]}>
+        <ParaclinicalResultListPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Chưa có ca cận lâm sàng nào cần nhập kết quả.')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Chờ nhập kết quả' })).toHaveAttribute('aria-selected', 'true');
+    expect(technicianApi.getPendingResults.mock.calls.map(([filters]) => filters.roomId)).toEqual(['room-1']);
   });
 
   it('shows the completed services of the same room on "Đã hoàn thành"', async () => {

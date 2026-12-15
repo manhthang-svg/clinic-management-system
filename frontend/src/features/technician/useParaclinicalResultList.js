@@ -5,11 +5,13 @@ import { toast } from 'sonner';
 
 export function useParaclinicalResultList() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedRoomId = location.state?.roomId;
 
   // 1. Quản lý danh sách phòng máy cận lâm sàng từ backend (tối ưu hóa: đọc cache phòng & activeRoom để load song song)
   const [rooms, setRooms] = useState(() => (typeof technicianApi.getCachedRooms === 'function' ? technicianApi.getCachedRooms() : []) || []);
   const [roomsLoading, setRoomsLoading] = useState(() => !(technicianApi.getCachedRooms?.()?.length));
-  const [currentRoomId, setCurrentRoomId] = useState(() => (typeof technicianApi.getActiveRoomId === 'function' ? technicianApi.getActiveRoomId() : null));
+  const [currentRoomId, setCurrentRoomId] = useState(() => requestedRoomId ?? technicianApi.getActiveRoomId?.() ?? null);
 
   // 2. Nguồn dữ liệu ca chờ nhập & bản nháp CLS từ backend
   const [resultsData, setResultsData] = useState({
@@ -28,7 +30,6 @@ export function useParaclinicalResultList() {
   const [doctorRoomsList, setDoctorRoomsList] = useState([]);
 
   // Tab: 'PENDING' (Chờ nhập kết quả, mặc định) | 'COMPLETED' (Đã hoàn thành, UC-67/UC-68)
-  const location = useLocation();
   const [activeTab, setActiveTab] = useState(() => (location.state?.tab === 'COMPLETED' ? 'COMPLETED' : 'PENDING'));
   const initialCompletedFilters = location.state?.completedFilters ?? null;
 
@@ -54,7 +55,7 @@ export function useParaclinicalResultList() {
           setRooms(validRooms);
           if (validRooms.length > 0) {
             const assignedRoom = validRooms.find((r) => r.isAssigned) || validRooms.find((r) => r.hasOwnWork);
-            const defaultRoom = assignedRoom || validRooms[0];
+            const defaultRoom = validRooms.find((r) => r.id === requestedRoomId) || assignedRoom || validRooms[0];
             setCurrentRoomId(defaultRoom.id);
             technicianApi.setActiveRoomId?.(defaultRoom.id);
           } else {
@@ -75,7 +76,7 @@ export function useParaclinicalResultList() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [requestedRoomId]);
 
   // Chi tiết phòng máy hiện tại
   const currentRoom = useMemo(() => {
