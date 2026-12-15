@@ -10,7 +10,6 @@ import { QueueTabs } from './QueueTabs';
 import { QueueStatCards } from './QueueStatCards';
 import { QueueHeader } from './QueueHeader';
 import { useTechnicianQueue } from './useTechnicianQueue';
-import { ReturnToWaitingDialog } from './ReturnToWaitingDialog';
 import { RoomAssignmentNotice } from './RoomAssignmentNotice';
 
 export function TechnicianQueuePage() {
@@ -43,10 +42,6 @@ export function TechnicianQueuePage() {
     manageableService,
     openResult,
     orderToReaccept,
-    orderToReturn,
-    setOrderToReturn,
-    handleOpenReturn,
-    handleReturn,
     queueLoading,
     reacceptModalOpen,
     refreshing,
@@ -177,7 +172,6 @@ export function TechnicianQueuePage() {
                     detailLoadingId={detailLoadingId}
                     handleCheckInOrder={handleCheckInOrder}
                     handleCompleteOrder={handleCompleteOrder}
-                    handleOpenReturn={handleOpenReturn}
                     handleOpenDetail={handleOpenDetail}
                     handleOpenReacceptModal={handleOpenReacceptModal}
                     handleSkipOrder={handleSkipOrder}
@@ -255,14 +249,13 @@ export function TechnicianQueuePage() {
         order={selectedOrder}
         canManage={Boolean(selectedOrder && manageableService(selectedOrder))}
         canComplete={Boolean(selectedOrder && completableService(selectedOrder))}
+        isActionPending={Boolean(actionLoadingId)}
         onCheckInOrder={(order) => handleCheckInOrder(order)}
         onStartOrder={(order) => handleStartOrder(order)}
         onSkipOrder={(order) => handleSkipOrder(order)}
         onCompleteOrder={(order) => handleCompleteOrder(order)}
-        onReturnOrder={handleOpenReturn}
       />
 
-      <ReturnToWaitingDialog key={orderToReturn?.id ?? 'closed'} order={orderToReturn} onClose={() => setOrderToReturn(null)} onConfirm={handleReturn} />
       {/* 7. POP-UP PHIẾU SỐ THỨ TỰ SAU KHI XÁC NHẬN CÓ MẶT */}
       <CheckInTicketModal
         isOpen={isTicketModalOpen}

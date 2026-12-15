@@ -105,7 +105,7 @@ class TechnicianQueuePerformOrderTest {
         ParaclinicalOrderDetail waiting = acceptedDetail();
         waiting.returnToWaiting(PERFORMER_ID, NOW);
         waiting.assignToOrderShift(PERFORMER_ID);
-        when(paraclinicalOrderDetailRepository.findById(waiting.getId())).thenReturn(Optional.of(waiting));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(waiting.getId())).thenReturn(List.of(waiting));
 
         assertThatThrownBy(() -> service.acceptOrder(waiting.getId(), PERFORMER_ID))
                 .isInstanceOfSatisfying(AppException.class, exception ->
@@ -141,6 +141,8 @@ class TechnicianQueuePerformOrderTest {
         ParaclinicalOrderDetail sibling = waitingDetail(detail.getOrder(), UUID.randomUUID());
         sibling.assignToOrderShift(PERFORMER_ID);
         when(paraclinicalOrderDetailRepository.findById(waiting.getId())).thenReturn(Optional.of(waiting));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(waiting.getId()))
+                .thenReturn(List.of(detail, waiting, sibling));
         when(paraclinicalOrderDetailRepository.findByOrderId(detail.getOrder().getId()))
                 .thenReturn(List.of(detail, waiting, sibling));
         when(paraclinicalOrderDetailRepository.findByOrderIdIn(any())).thenReturn(List.of(detail, waiting, sibling));
@@ -171,7 +173,7 @@ class TechnicianQueuePerformOrderTest {
         service.completeOrder(detail.getId(), PERFORMER_ID);
 
         assertThat(waiting.getPerformerAccountId()).isEqualTo(COLLEAGUE_ID);
-        assertThat(waiting.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.IN_PROGRESS);
+        assertThat(waiting.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.PENDING_RESULT);
         assertThat(waiting.getQueueNumber()).isEqualTo(8);
         assertThat(detail.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.PENDING_RESULT);
         assertThat(sibling.isCheckedIn()).isFalse();
@@ -206,7 +208,7 @@ class TechnicianQueuePerformOrderTest {
                 ParaclinicalOrderDetailStatus.WAITING);
         lunchDetail.assignToOrderShift(PERFORMER_ID); // Gán ca sáng
         lunchDetail.checkIn(9, PERFORMER_ID, lunchBreakOrder);
-        when(paraclinicalOrderDetailRepository.findById(lunchDetail.getId())).thenReturn(Optional.of(lunchDetail));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(lunchDetail.getId())).thenReturn(List.of(lunchDetail));
         when(paraclinicalOrderDetailRepository.findQueueDetails(eq(ROOM_ID), any())).thenReturn(List.of(lunchDetail));
         when(paraclinicalOrderDetailRepository.findByOrderId(detail.getOrder().getId())).thenReturn(List.of(lunchDetail));
         when(paraclinicalOrderDetailRepository.findByOrderIdIn(any())).thenReturn(List.of(lunchDetail));
@@ -261,6 +263,7 @@ class TechnicianQueuePerformOrderTest {
         var queueDetail = service.getQueueDetail(waiting.getId(), PERFORMER_ID);
         assertThat(queueDetail.canManageOrder()).isFalse();
 
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(waiting.getId())).thenReturn(List.of(waiting));
         assertThatThrownBy(() -> service.acceptOrder(waiting.getId(), PERFORMER_ID))
                 .isInstanceOfSatisfying(AppException.class, ex ->
                         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TECHNICIAN_NOT_ASSIGNED_TO_ROOM));

@@ -163,7 +163,7 @@ class TechnicianQueueServiceImplTest {
     }
 
     @Test
-    void acceptOrder_transitionsToInProgressAndAudits() {
+    void acceptOrder_movesCheckedInServicesToPendingResultAndCanBeRetried() {
         UUID detailId = UUID.randomUUID();
         UUID technicianId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
@@ -182,7 +182,13 @@ class TechnicianQueueServiceImplTest {
         );
         detail.checkIn(1, technicianId, NOW);
 
-        when(paraclinicalOrderDetailRepository.findById(detailId)).thenReturn(Optional.of(detail));
+        ParaclinicalOrderDetail sibling = new ParaclinicalOrderDetail(
+                UUID.randomUUID(), NOW, order, UUID.randomUUID(), "CD0000000001-02", NOW, "Siêu âm tuyến giáp", null, null,
+                BigDecimal.ONE, BigDecimal.valueOf(100000), BigDecimal.valueOf(100000), BigDecimal.ZERO,
+                BigDecimal.valueOf(100000), detail.getRoomId(), ParaclinicalOrderDetailStatus.WAITING
+        );
+        sibling.checkIn(1, technicianId, NOW);
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId)).thenReturn(List.of(detail, sibling));
         StaffAccount tech = org.mockito.Mockito.mock(StaffAccount.class);
         when(tech.getRole()).thenReturn(Role.TECHNICIAN);
         when(staffAccountRepository.findById(technicianId)).thenReturn(Optional.of(tech));
@@ -191,14 +197,26 @@ class TechnicianQueueServiceImplTest {
 
         TechnicianQueueItemResponse response = service.acceptOrder(detailId, technicianId);
 
-        assertThat(detail.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.IN_PROGRESS);
+        assertThat(response.status()).isEqualTo("PENDING_RESULT");
+        assertThat(detail.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.PENDING_RESULT);
         assertThat(detail.getAcceptedAt()).isEqualTo(NOW);
+        assertThat(detail.getPerformedAt()).isEqualTo(NOW);
         assertThat(detail.getPerformerAccountId()).isEqualTo(technicianId);
+        assertThat(sibling.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.PENDING_RESULT);
+        assertThat(sibling.getPerformerAccountId()).isEqualTo(technicianId);
+        assertThat(service.acceptOrder(detailId, technicianId).status()).isEqualTo("PENDING_RESULT");
 
         verify(paraclinicalOrderDetailRepository).save(detail);
+        verify(paraclinicalOrderDetailRepository).save(sibling);
         verify(auditLogService).recordBusinessChange(
                 eq(technicianId), eq(AuditLogAction.UPDATE), eq("paraclinical_order_details"),
-                eq(detailId), eq("CD0000000001-01"), any(), eq(NOW)
+                eq(detailId), eq("CD0000000001-01"),
+                eq(java.util.Map.of("action", "ACCEPT", "status", "IN_PROGRESS")), eq(NOW)
+        );
+        verify(auditLogService).recordBusinessChange(
+                eq(technicianId), eq(AuditLogAction.UPDATE), eq("paraclinical_order_details"),
+                eq(detailId), eq("CD0000000001-01"),
+                eq(java.util.Map.of("action", "COMPLETE_PERFORMANCE", "status", "PENDING_RESULT")), eq(NOW)
         );
     }
 
@@ -257,7 +275,7 @@ class TechnicianQueueServiceImplTest {
                 BigDecimal.valueOf(100000), roomId, ParaclinicalOrderDetailStatus.WAITING
         );
 
-        when(paraclinicalOrderDetailRepository.findById(detailId)).thenReturn(Optional.of(detail));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId)).thenReturn(List.of(detail));
 
         StaffAccount tech = org.mockito.Mockito.mock(StaffAccount.class);
         when(tech.getRole()).thenReturn(Role.TECHNICIAN);
@@ -363,7 +381,7 @@ class TechnicianQueueServiceImplTest {
                 BigDecimal.valueOf(100000), roomId, ParaclinicalOrderDetailStatus.WAITING
         );
 
-        when(paraclinicalOrderDetailRepository.findById(detailId)).thenReturn(Optional.of(detail));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId)).thenReturn(List.of(detail));
         StaffAccount tech = org.mockito.Mockito.mock(StaffAccount.class);
         when(tech.getRole()).thenReturn(Role.TECHNICIAN);
         when(staffAccountRepository.findById(technicianId)).thenReturn(Optional.of(tech));
@@ -396,7 +414,7 @@ class TechnicianQueueServiceImplTest {
         );
         detail.checkIn(1, technicianId, NOW);
 
-        when(paraclinicalOrderDetailRepository.findById(detailId)).thenReturn(Optional.of(detail));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId)).thenReturn(List.of(detail));
         StaffAccount tech = org.mockito.Mockito.mock(StaffAccount.class);
         when(tech.getRole()).thenReturn(Role.TECHNICIAN);
         when(staffAccountRepository.findById(technicianId)).thenReturn(Optional.of(tech));
@@ -433,7 +451,7 @@ class TechnicianQueueServiceImplTest {
         );
         detail.checkIn(1, technicianId, NOW);
 
-        when(paraclinicalOrderDetailRepository.findById(detailId)).thenReturn(Optional.of(detail));
+        when(paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId)).thenReturn(List.of(detail));
         StaffAccount tech = org.mockito.Mockito.mock(StaffAccount.class);
         when(tech.getRole()).thenReturn(Role.TECHNICIAN);
         when(staffAccountRepository.findById(technicianId)).thenReturn(Optional.of(tech));
@@ -447,7 +465,8 @@ class TechnicianQueueServiceImplTest {
 
         TechnicianQueueItemResponse response = service.acceptOrder(detailId, technicianId);
 
-        assertThat(detail.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.IN_PROGRESS);
+        assertThat(response.status()).isEqualTo("PENDING_RESULT");
+        assertThat(detail.getStatus()).isEqualTo(ParaclinicalOrderDetailStatus.PENDING_RESULT);
         assertThat(detail.getPerformerAccountId()).isEqualTo(technicianId);
     }
 

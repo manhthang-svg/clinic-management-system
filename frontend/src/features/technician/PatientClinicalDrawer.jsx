@@ -40,11 +40,11 @@ export function PatientClinicalDrawer({
   order,
   canManage = true,
   canComplete = false,
+  isActionPending = false,
   onCheckInOrder,
   onStartOrder,
   onSkipOrder,
   onCompleteOrder,
-  onReturnOrder,
 }) {
   const currentOrder = order || FALLBACK_ORDER;
 
@@ -117,6 +117,7 @@ export function PatientClinicalDrawer({
           {/* 5. CỤM NÚT ĐIỀU HƯỚNG HÀNH ĐỘNG (ACTION FOOTER) */}
           <DrawerActions
             canComplete={canComplete}
+            isActionPending={isActionPending}
             canManage={canManage}
             currentOrder={currentOrder}
             isCancelled={isCancelled}
@@ -126,7 +127,6 @@ export function PatientClinicalDrawer({
             onCheckInOrder={onCheckInOrder}
             onClose={onClose}
             onCompleteOrder={onCompleteOrder}
-            onReturnOrder={onReturnOrder}
             onSkipOrder={onSkipOrder}
             onStartOrder={onStartOrder}
           />

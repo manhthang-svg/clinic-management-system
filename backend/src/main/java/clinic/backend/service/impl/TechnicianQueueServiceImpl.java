@@ -1128,22 +1128,22 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
         return queueDetail(detail, access);
     }
 
-    // UC-65 buoc 5-6: tiep nhan benh nhan (BR-19, BR-20)
     /**
-     * KTV bấm Tiếp nhận bệnh nhân vào thực hiện kỹ thuật (UC-65 / BR-65-02):
-     * - Bắt buộc bệnh nhân phải đã check-in (có STT).
-     * - Chuyển trạng thái chi tiết y lệnh từ WAITING sang IN_PROGRESS (Đang thực hiện).
-     * - Gán người thực hiện (performerAccountId) chính là tài khoản KTV đang thao tác.
-     * - Đồng thời tự động tiếp nhận các dịch vụ cùng phiếu, cùng phòng mà bệnh nhân đã có mặt.
+     * Tiếp nhận các dịch vụ đã check-in cùng phiếu, cùng phòng và chuyển ngay sang chờ nhập kết quả.
      */
     @Override
     @Transactional
     public TechnicianQueueItemResponse acceptOrder(UUID detailId, UUID technicianAccountId) {
         Instant now = clock.instant();
-        ParaclinicalOrderDetail detail = paraclinicalOrderDetailRepository.findById(detailId)
+        List<ParaclinicalOrderDetail> orderDetails = paraclinicalOrderDetailRepository.findOrderDetailsForUpdate(detailId);
+        ParaclinicalOrderDetail detail = orderDetails.stream().filter(item -> detailId.equals(item.getId())).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         QueueAccess access = queueAccess(technicianAccountId);
+        if (detail.getStatus() == ParaclinicalOrderDetailStatus.PENDING_RESULT
+                && technicianAccountId.equals(detail.getPerformerAccountId())) {
+            return queueDetail(detail, access);
+        }
         access.verify(detail);
         requireWaiting(detail);
 
@@ -1151,38 +1151,34 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
             throw new AppException(ErrorCode.ORDER_NOT_CHECKED_IN);
         }
 
-        detail.accept(technicianAccountId, now);
-        paraclinicalOrderDetailRepository.save(detail);
-
-        // Accept all sibling details of the same order in the same room that are WAITING & checked in
-        List<ParaclinicalOrderDetail> acceptSiblings = paraclinicalOrderDetailRepository
-                .findByOrderId(detail.getOrder().getId());
-        for (ParaclinicalOrderDetail sib : acceptSiblings) {
+        acceptForResult(detail, technicianAccountId, now);
+        for (ParaclinicalOrderDetail sib : orderDetails) {
             if (!sib.getId().equals(detail.getId())
                     && Objects.equals(sib.getRoomId(), detail.getRoomId())
                     && sib.getStatus() == ParaclinicalOrderDetailStatus.WAITING
                     && access.canManage(sib)
                     && sib.isCheckedIn()) {
-                sib.accept(technicianAccountId, now);
-                paraclinicalOrderDetailRepository.save(sib);
-
-                Map<String, Object> sibAudit = new LinkedHashMap<>();
-                sibAudit.put("action", "ACCEPT");
-                sibAudit.put("status", sib.getStatus().name());
-                auditLogService.recordBusinessChange(
-                        technicianAccountId, AuditLogAction.UPDATE, AUDIT_ENTITY, sib.getId(),
-                        sib.getMachidinh(), sibAudit, now);
+                acceptForResult(sib, technicianAccountId, now);
             }
         }
 
+        return queueDetail(detail, access);
+    }
+
+    private void acceptForResult(ParaclinicalOrderDetail detail, UUID technicianAccountId, Instant now) {
+        detail.accept(technicianAccountId, now);
+        recordQueueStatusChange(detail, technicianAccountId, "ACCEPT", now);
+        completePerformance(detail, technicianAccountId, now);
+    }
+
+    private void recordQueueStatusChange(
+            ParaclinicalOrderDetail detail, UUID technicianAccountId, String action, Instant now) {
         Map<String, Object> audit = new LinkedHashMap<>();
-        audit.put("action", "ACCEPT");
+        audit.put("action", action);
         audit.put("status", detail.getStatus().name());
         auditLogService.recordBusinessChange(
                 technicianAccountId, AuditLogAction.UPDATE, AUDIT_ENTITY, detail.getId(),
                 detail.getMachidinh(), audit, now);
-
-        return queueDetail(detail, access);
     }
 
     // UC-65 (AF-01): vang mat, chuyen danh sach bo qua (BR-20, BR-21)
@@ -1289,8 +1285,7 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
         requireInProgressBy(detail, technicianAccountId);
 
         // dich vu -> cho nhap ket qua
-        detail.completePerformance(technicianAccountId, now);
-        paraclinicalOrderDetailRepository.save(detail);
+        completePerformance(detail, technicianAccountId, now);
 
         // cac dich vu khac cung phieu, cung phong, KTV nay dang lam thi xong cung luc
         List<ParaclinicalOrderDetail> completeSiblings = paraclinicalOrderDetailRepository
@@ -1300,26 +1295,17 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
                     && Objects.equals(sib.getRoomId(), detail.getRoomId())
                     && sib.getStatus() == ParaclinicalOrderDetailStatus.IN_PROGRESS
                     && Objects.equals(sib.getPerformerAccountId(), technicianAccountId)) {
-                sib.completePerformance(technicianAccountId, now);
-                paraclinicalOrderDetailRepository.save(sib);
-
-                Map<String, Object> sibAudit = new LinkedHashMap<>();
-                sibAudit.put("action", "COMPLETE_PERFORMANCE");
-                sibAudit.put("status", sib.getStatus().name());
-                auditLogService.recordBusinessChange(
-                        technicianAccountId, AuditLogAction.UPDATE, AUDIT_ENTITY, sib.getId(),
-                        sib.getMachidinh(), sibAudit, now);
+                completePerformance(sib, technicianAccountId, now);
             }
         }
 
-        Map<String, Object> audit = new LinkedHashMap<>();
-        audit.put("action", "COMPLETE_PERFORMANCE");
-        audit.put("status", detail.getStatus().name());
-        auditLogService.recordBusinessChange(
-                technicianAccountId, AuditLogAction.UPDATE, AUDIT_ENTITY, detail.getId(),
-                detail.getMachidinh(), audit, now);
-
         return queueDetail(detail, queueAccess(technicianAccountId));
+    }
+
+    private void completePerformance(ParaclinicalOrderDetail detail, UUID technicianAccountId, Instant now) {
+        detail.completePerformance(technicianAccountId, now);
+        paraclinicalOrderDetailRepository.save(detail);
+        recordQueueStatusChange(detail, technicianAccountId, "COMPLETE_PERFORMANCE", now);
     }
 
     // UC-66 AF-02: tra dich vu ve hang cho kem ly do, ghi audit (BR-19, BR-42)
