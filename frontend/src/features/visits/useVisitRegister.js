@@ -7,13 +7,12 @@ import { ROUTES } from '../../routes/routes';
 
 const { RECEPTIONIST } = ROUTES;
 
-// UC-42 step 3: queue counts refresh at least every 10 seconds (UI-04).
+// UC-42: Làm mới số lượt chờ theo phòng mỗi 10 giây trong khi đăng ký.
 const QUEUE_REFRESH_MS = 10000;
 
 /**
- * UC-40 step 8: per room, the number of patients the doctor still has to examine, i.e. today's visits of the room
- * that have a queue number and have not ended. From the UC-42 queue-status summary: every unfinished status except
- * "Chờ thanh toán" (no queue number yet), skipped visits included (they keep their number).
+ * UC-40: Tính số lượt đang xử lý của từng phòng từ các bộ đếm backend trả về.
+ * Gồm chờ khám, đang khám, chờ CLS, chờ kết luận và đã bỏ qua.
  */
 function countByRoom(statuses) {
   const counts = {};
@@ -24,13 +23,15 @@ function countByRoom(statuses) {
   return counts;
 }
 
+// Quản lý dữ liệu và thao tác của màn đăng ký, từ tải hồ sơ đến xác minh BHYT, tạo lượt và in phiếu.
 export function useVisitRegister({ patientApi, visitApi }) {
+  // ID bệnh nhân trên URL dùng để tải hồ sơ, xác minh BHYT và tạo lượt khám.
   const { id: patientId } = useParams();
   const navigate = useNavigate();
   const today = clinicToday();
 
   const [patientState, setPatientState] = useState({ id: null, patient: null, error: null });
-  // null until the queue status is loaded; failed when no answer has come yet.
+  // Giữ số lượt chờ gần nhất và đánh dấu failed nếu lần tải mới gặp lỗi.
   const [roomStatuses, setRoomStatuses] = useState({ list: null, failed: false });
   const [activeVisitState, setActiveVisitState] = useState({ loaded: false, visit: null });
   const [queueKey, setQueueKey] = useState(0);
@@ -38,19 +39,22 @@ export function useVisitRegister({ patientApi, visitApi }) {
   const [roomsKey, setRoomsKey] = useState(0);
   const [appointment, setAppointment] = useState(null);
   const [appointmentKey, setAppointmentKey] = useState(0);
-  // AF-05 / AF-06: the suggested room is marked only while the appointment can be linked (BR-124).
+  // BR-124: Chỉ hiển thị gợi ý phòng khi lịch hẹn còn dùng được cho lượt này.
   const appointmentDue = isAppointmentUsable(appointment, today);
 
+  // form giữ dữ liệu nhập. insurance giữ kết quả xác minh gắn với một mã cụ thể.
   const [form, setForm] = useState(EMPTY_VISIT_FORM);
   const [insurance, setInsurance] = useState(NO_INSURANCE_CHECK);
   const [touched, setTouched] = useState(false);
   const [typeNotice, setTypeNotice] = useState(null);
   const [roomNotice, setRoomNotice] = useState(null);
+  // confirm giữ dữ liệu hộp thoại xem trước. created giữ lượt và phiếu để hiển thị sau khi tạo hoặc in lại.
   const [confirm, setConfirm] = useState(null);
   const [created, setCreated] = useState(null);
 
   const goToPatients = useCallback(() => navigate(RECEPTIONIST.PATIENTS), [navigate]);
 
+  // Tải hồ sơ theo patientId. Hủy yêu cầu khi rời trang hoặc đổi bệnh nhân.
   useEffect(() => {
     const controller = new AbortController();
     patientApi.detail(patientId, controller.signal)
@@ -61,18 +65,19 @@ export function useVisitRegister({ patientApi, visitApi }) {
     return () => controller.abort();
   }, [patientApi, patientId]);
 
-  // UC-42 queue counts per room for the room picker. They do not hold the form back: the counts fill in when ready.
+  // Tải số lượt chờ để bổ sung dữ liệu cho bộ chọn phòng khi API trả về.
   useEffect(() => {
     const controller = new AbortController();
     visitApi.getQueueStatus(controller.signal)
       .then((list) => setRoomStatuses({ list: Array.isArray(list) ? list : [], failed: false }))
       .catch((error) => {
-        // Keep the last counts on a failed refresh; without any, the picker says the counts are unavailable.
+        // Giữ số liệu gần nhất nếu làm mới thất bại. Bộ chọn phòng báo lỗi nếu chưa từng có dữ liệu.
         if (error?.name !== 'AbortError') setRoomStatuses((prev) => ({ ...prev, failed: true }));
       });
     return () => controller.abort();
   }, [visitApi, queueKey]);
 
+  // Kiểm tra bệnh nhân có lượt đang mở để trang hiển thị thông báo và nút in lại phiếu.
   useEffect(() => {
     const controller = new AbortController();
     visitApi.getActiveVisit(patientId, controller.signal)
@@ -83,12 +88,14 @@ export function useVisitRegister({ patientApi, visitApi }) {
     return () => controller.abort();
   }, [visitApi, patientId, queueKey]);
 
+  // Tăng queueKey để tải lại số lượt chờ và lượt đang mở. Dừng khi đã sang màn hiển thị phiếu.
   useEffect(() => {
     if (created) return undefined;
     const timer = setInterval(() => setQueueKey((key) => key + 1), QUEUE_REFRESH_MS);
     return () => clearInterval(timer);
   }, [created]);
 
+  // Tải danh sách phòng khám có thể chọn mỗi khi mở trang hoặc roomsKey thay đổi.
   useEffect(() => {
     const controller = new AbortController();
     visitApi.getActiveExaminationRooms(controller.signal)
@@ -99,11 +106,11 @@ export function useVisitRegister({ patientApi, visitApi }) {
     return () => controller.abort();
   }, [visitApi, roomsKey]);
 
-  // TBD endpoint: a failed lookup is treated as "no appointment".
+  // Tải lịch tái khám theo bệnh nhân. Nếu truy vấn thất bại, trang hiển thị form đăng ký thường.
   useEffect(() => {
     const controller = new AbortController();
     visitApi.getFollowUpAppointment(patientId, controller.signal)
-      // BR-124: an appointment past its validity period is not shown; the visit is registered as "Khám bệnh".
+      // BR-124: Chỉ đưa lịch đang ở trạng thái đã hẹn và còn hạn lên form.
       .then((data) => setAppointment(
         data?.status === 'SCHEDULED' && !isAppointmentExpired(data, clinicToday()) ? data : null))
       .catch((error) => {
@@ -121,39 +128,46 @@ export function useVisitRegister({ patientApi, visitApi }) {
   );
   const selectedRoom = rooms.list.find((room) => room.id === form.roomId);
 
+  // Tính lỗi theo form hiện tại và kết quả xác minh. Hiện lỗi sau lần bấm Tiếp tục đầu tiên.
   const errors = validateVisitForm(form, insurance);
   const shownErrors = touched ? errors : {};
   const intakeType = form.followUpAppointmentId ? 'FOLLOW_UP' : 'EXAMINATION';
 
+  // Gộp các trường vừa sửa vào form để giữ dữ liệu của các ô còn lại.
   const update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
 
+  // Đổi đối tượng khám và xóa thông báo chuyển loại trước đó.
   const changeVisitType = (visitType) => {
     update({ visitType });
     setTypeNotice(null);
   };
 
-  // AF-02: an invalid card turns the visit into a self-paid one.
+  // Chuyển sang Dịch vụ khi thẻ không hợp lệ hoặc lễ tân chọn chuyển. Xóa kết quả xác minh BHYT.
   const switchToSelfPaid = (notice) => {
     update({ visitType: 'DV' });
     setInsurance(NO_INSURANCE_CHECK);
     setTypeNotice(notice);
   };
 
+  // Nút Xác minh lấy mã từ form và gửi kèm ID bệnh nhân để backend đối chiếu.
   const verifyCard = async () => {
     const { cardNumber } = form;
     if (!isCardNumberFormatValid(cardNumber)) return;
     setInsurance({ cardNumber, status: 'VERIFYING', card: null });
-    // Ignore an answer for a card number that has since been edited.
+    // Chỉ ghi phản hồi nếu state xác minh vẫn đang giữ mã đã gửi ở lần gọi này.
     const settle = (next) => setInsurance((prev) => (prev.cardNumber === cardNumber ? next : prev));
 
     const controller = new AbortController();
+    // Dừng chờ sau 10 giây để giao diện cho phép xác minh lại.
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     try {
       const card = await visitApi.verifyInsurance({ insuranceCode: cardNumber, patientId }, controller.signal);
+      // Giữ thông tin thẻ để màn hình chỉ ra dữ liệu chưa khớp với bệnh nhân.
       if (card?.status === 'MISMATCH') {
         settle({ cardNumber, status: 'MISMATCH', card });
         return;
       }
+      // Kết quả thẻ không hợp lệ chuyển lượt sang Dịch vụ. Thẻ hợp lệ được lưu cùng mã đã xác minh.
       if (card?.status !== 'VALID') {
         switchToSelfPaid(MSG17);
         return;
@@ -164,6 +178,7 @@ export function useVisitRegister({ patientApi, visitApi }) {
         settle({ cardNumber, status: 'UNAVAILABLE', card: null });
         return;
       }
+      // Nếu API trả lỗi, phân loại lỗi thẻ, lỗi không khớp hoặc lỗi hệ thống để hiện phản hồi tương ứng.
       const kind = insuranceErrorKind(error);
       if (kind === 'invalid') switchToSelfPaid(MSG17);
       else if (kind === 'mismatch') settle({ cardNumber, status: 'MISMATCH', card: null });
@@ -173,6 +188,7 @@ export function useVisitRegister({ patientApi, visitApi }) {
     }
   };
 
+  // Gắn ID và phiên bản lịch hẹn vào form. Chọn phòng gợi ý nếu còn trong danh sách phòng khả dụng.
   const attachAppointment = () => {
     const suggested = rooms.list.some((room) => room.id === appointment.suggestedRoomId);
     update({
@@ -182,6 +198,7 @@ export function useVisitRegister({ patientApi, visitApi }) {
     });
   };
 
+  // Nút Tiếp tục hiện lỗi và đưa con trỏ đến ô cần sửa, hoặc mở xác nhận và tải phí dự kiến.
   const openConfirm = async () => {
     setTouched(true);
     if (Object.keys(errors).length > 0) {
@@ -207,19 +224,22 @@ export function useVisitRegister({ patientApi, visitApi }) {
         mabhyt: form.visitType === 'BHYT' ? form.cardNumber : undefined,
       });
     } catch {
-      // The preview is advisory; visit creation recalculates the authoritative fee.
+      // Giữ hộp thoại xác nhận nếu chưa lấy được phí xem trước. Backend tính lại phí khi tạo lượt.
     }
     setConfirm((prev) => prev && { ...prev, fee, feeLoading: false });
   };
 
+  // Nút xác nhận gọi formToVisitRequest để tạo request body rồi gửi POST /visits qua visitApi.create.
   const register = async () => {
     setConfirm((prev) => ({ ...prev, submitting: true, error: null }));
     try {
+      // điều hướng nhận req tại VisitController createVisit
       const visit = await visitApi.create(formToVisitRequest(form, patientId, insurance));
-      // MSG21; a visit that must pay first has no queue number yet (I1-D48).
+      // Báo tạo lượt thành công và chuyển sang màn phiếu. Lượt phải trả trước sẽ được cấp số sau khi thu.
       toast.success(msg21(visit));
       setCreated({ visit, ticket: null, loading: true, error: null });
       setConfirm(null);
+      // Tải phiếu bằng ID lượt vừa tạo. Nếu tải phiếu lỗi, màn phiếu cho phép tải lại.
       try {
         const ticket = await visitApi.getTicket(visit.id);
         setCreated((current) => current?.visit.id === visit.id
@@ -233,32 +253,32 @@ export function useVisitRegister({ patientApi, visitApi }) {
     } catch (error) {
       const result = visitCreateError(error);
       if (result.kind === 'activeVisit') {
-        // EF-01: the screen reloads the active visit and shows MSG22.
+        // EF-01: Tải lại lượt đang mở để hiển thị thông báo trùng lượt.
         setConfirm(null);
         setQueueKey((key) => key + 1);
       } else if (result.kind === 'room') {
-        // EF-03: back to the room choice with a fresh list.
+        // EF-03: Bỏ phòng đã chọn và tải danh sách phòng mới để lễ tân chọn lại.
         setConfirm(null);
         setRoomNotice(msg56(selectedRoom?.name));
         update({ roomId: '' });
         setRoomsKey((key) => key + 1);
       } else if (result.kind === 'appointment') {
-        // BR-124: the appointment expired or changed meanwhile; register as a normal visit with a fresh card.
+        // BR-124: Bỏ gắn lịch hẹn đã đổi hoặc hết hạn rồi tải lại thông tin lịch.
         setConfirm(null);
         update({ followUpAppointmentId: null, followUpAppointmentVersion: null });
         setAppointmentKey((key) => key + 1);
       } else if (result.kind === 'insurance') {
+        // Backend báo lỗi BHYT khi tạo lượt. Đóng hộp thoại và chuyển form sang Dịch vụ.
         setConfirm(null);
         switchToSelfPaid(result.message);
       } else {
-        // EF-04: MSG80 on the confirmation, which stays open with the entered data.
+        // EF-04: Giữ dữ liệu đã nhập và hiện lỗi trong hộp thoại xác nhận.
         setConfirm((prev) => ({ ...prev, submitting: false, error: result.message }));
       }
     }
   };
 
-  // UC-41 AF-02: the patient already has an open visit, e.g. the Receptionist left the ticket screen; show its
-  // ticket again so it can be reprinted.
+  // UC-41: Mở lại phiếu của lượt đang có để lễ tân in lại.
   const openActiveTicket = async () => {
     if (!activeVisit) return;
     const visit = { id: activeVisit.id, sovaovien: activeVisit.sovaovien, status: activeVisit.status };
@@ -273,6 +293,7 @@ export function useVisitRegister({ patientApi, visitApi }) {
     }
   };
 
+  // Thử tải lại dữ liệu phiếu theo ID lượt đang hiển thị.
   const reloadTicket = async () => {
     if (!created) return;
     setCreated((current) => ({ ...current, loading: true, error: null }));
@@ -284,9 +305,10 @@ export function useVisitRegister({ patientApi, visitApi }) {
     }
   };
 
+  // In hướng dẫn thanh toán từ màn hiện tại, hoặc lấy bản phiếu in do backend chuẩn bị.
   const printTicket = async () => {
     if (!created?.ticket) return;
-    // The payment guide is printed as shown; it needs no fresh ticket from the server.
+    // Lượt chờ thanh toán in nội dung hướng dẫn đang hiển thị.
     if (needsPaymentGuide(created.ticket)) {
       window.print();
       return;

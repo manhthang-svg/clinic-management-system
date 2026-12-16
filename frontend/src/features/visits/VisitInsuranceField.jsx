@@ -6,6 +6,7 @@ import { formatDate } from './visitData';
 const SMALL_BUTTON_CLASS =
   'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed';
 
+// Khung dùng chung để hiện kết quả xác minh thành công hoặc cảnh báo.
 function Panel({ tone, icon: Icon, title, className = '', children }) {
   const tones = {
     success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
@@ -22,7 +23,7 @@ function Panel({ tone, icon: Icon, title, className = '', children }) {
   );
 }
 
-/** UC-40 step 6 with UC-74: card number, Verify, and the verification outcome. */
+// UC-40, UC-74: Nhận mã và kết quả xác minh từ trang cha, rồi hiển thị ô nhập và các thao tác BHYT.
 export function VisitInsuranceField({
   value,
   onChange,
@@ -33,9 +34,11 @@ export function VisitInsuranceField({
   inline = false,
 }) {
   const offset = inline ? INLINE_OFFSET_CLASS : '';
+  // Chỉ hiển thị trạng thái xác minh nếu mã trong kết quả trùng với mã đang nhập.
   const current = insurance.cardNumber === value ? insurance.status : null;
   const verifying = current === 'VERIFYING';
   const card = insurance.card;
+  // Gom CCCD, họ tên và ngày sinh do API trả về để hiển thị khi thông tin thẻ khác hồ sơ bệnh nhân.
   const mismatchSummary = card
     ? [card.identityNumber ? `CCCD ${card.identityNumber}` : null, card.fullName, formatDate(card.dateOfBirth)]
         .filter(Boolean)
@@ -53,6 +56,7 @@ export function VisitInsuranceField({
         hint="Mã BHXH 10 chữ số hoặc thẻ BHYT gồm 2 chữ in hoa và 13 chữ số"
       >
         <div className={`flex gap-2.5 ${inline ? 'md:max-w-xl' : ''}`}>
+          {/* Viết hoa, bỏ khoảng trắng và giới hạn độ dài trước khi gửi mã về form của trang cha. */}
           <input
             id="visit-card-number"
             type="text"
@@ -64,6 +68,7 @@ export function VisitInsuranceField({
             aria-describedby={error ? 'visit-card-number-error' : undefined}
             className={`${INPUT_CLASS} font-mono uppercase`}
           />
+          {/* Gọi verifyCard qua onVerify. Khóa nút khi mã sai định dạng hoặc đang xác minh mã này. */}
           <button
             type="button"
             onClick={onVerify}
@@ -76,8 +81,8 @@ export function VisitInsuranceField({
         </div>
       </Field>
 
+      {/* VALID: Hiện hạn thẻ, mức hưởng và nơi đăng ký KCB ban đầu nếu API có trả về. */}
       {current === 'VALID' && (
-        // MSG16, with the card validity and coverage rate (UC-40 step 6, BR-13, BR-50).
         <Panel
           className={offset}
           tone="success"
@@ -91,6 +96,7 @@ export function VisitInsuranceField({
           {card?.primaryCareFacility && (
             <p className="text-xs">Nơi đăng ký KCB ban đầu: {card.primaryCareFacility}</p>
           )}
+          {/* Backend yêu cầu đối chiếu trực tiếp khi phải xác minh theo thông tin nhân khẩu. */}
           {card?.manualReviewRequired && (
             <p className="text-xs font-semibold text-amber-700">
               Cổng chưa có CCCD đồng bộ. Vui lòng đối chiếu thẻ BHYT/VssID với bệnh nhân trước khi tiếp tục.
@@ -99,8 +105,8 @@ export function VisitInsuranceField({
         </Panel>
       )}
 
+      {/* MISMATCH: Cho sửa mã rồi xác minh lại, hoặc chủ động chuyển sang khám dịch vụ. */}
       {current === 'MISMATCH' && (
-        // MSG18
         <Panel
           className={offset}
           tone="warning"
@@ -116,6 +122,7 @@ export function VisitInsuranceField({
         </Panel>
       )}
 
+      {/* UNAVAILABLE: Yêu cầu quá thời gian chờ. Lễ tân có thể xác minh lại hoặc chọn Dịch vụ. */}
       {current === 'UNAVAILABLE' && (
         <Panel className={offset} tone="warning" icon={ShieldQuestion} title={MSG20}>
           <div className="flex flex-wrap gap-2">
@@ -130,6 +137,7 @@ export function VisitInsuranceField({
         </Panel>
       )}
 
+      {/* ERROR: Hiện thông báo lỗi từ hook và cho thử gọi xác minh lại. */}
       {current === 'ERROR' && (
         <Panel className={offset} tone="warning" icon={ShieldAlert} title={insurance.errorMessage}>
           <button type="button" onClick={onVerify} className={`${SMALL_BUTTON_CLASS} bg-white border border-amber-300 text-amber-800 hover:bg-amber-100`}>

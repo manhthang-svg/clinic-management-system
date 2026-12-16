@@ -1,6 +1,7 @@
 import { apiClient } from '../../apis/session';
 
 export const visitApi = {
+    // điều hướng nhận req tại VisitController createVisit
     /** Tạo lượt khám mới cho bệnh nhân. */
     create(data) {
         return apiClient.request('/visits', {

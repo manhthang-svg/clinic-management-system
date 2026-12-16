@@ -1,3 +1,4 @@
+// trang đăng kí khám
 import { AlertTriangle, ArrowRight, DoorOpen, FileText, RefreshCw, X } from 'lucide-react';
 import defaultPatientApi from '../patients/patientApi';
 import defaultVisitApi from './visitApi';
@@ -18,7 +19,7 @@ import { useVisitRegister } from './useVisitRegister';
 
 const { RECEPTIONIST } = ROUTES;
 
-/** UC-40 Register Examination (includes UC-41, UC-42; extended by UC-74). */
+// UC-40: Hiển thị form đăng ký khám. Hook useVisitRegister quản lý dữ liệu và các thao tác gọi API.
 export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, visitApi = defaultVisitApi }) {
   const {
     activeVisit,
@@ -70,8 +71,10 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
     />
   );
 
+  // Chọn nội dung theo trạng thái tải bệnh nhân, lượt đang mở và kết quả đăng ký.
   let content;
   if (created) {
+    // Dùng chung màn phiếu cho lượt vừa tạo và lượt đang mở được chọn để in lại.
     content = (
       <VisitTicket
         title={created.reprint ? 'In lại phiếu khám' : undefined}
@@ -97,7 +100,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
   } else if (!patient || !activeVisitState.loaded) {
     content = <p role="status" className="p-10 text-center text-sm text-slate-400">Đang tải thông tin bệnh nhân…</p>;
   } else if (activeVisit) {
-    // EF-01 / MSG22
+    // EF-01: Bệnh nhân đã có lượt đang mở. Hiện thông báo và cho mở lại phiếu của lượt đó.
     content = (
       <StatusCard
         title="Không thể đăng ký khám"
@@ -114,6 +117,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
       <>
         <VisitPatientCard patient={patient} intakeType={intakeType} />
 
+        {/* Gắn lịch hẹn để đăng ký tái khám. Khi bỏ gắn, xóa ID và phiên bản lịch hẹn khỏi form. */}
         {appointment && (
           <VisitAppointmentCard
             key={appointment.id}
@@ -128,6 +132,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
         <div className="space-y-5">
             <FormSection icon={FileText} title="Thông tin lượt khám" description="Đối tượng, lý do khám và nơi giới thiệu">
               <div className="space-y-5">
+                {/* Bật ưu tiên để hiện lý do. Mỗi lần đổi lựa chọn ưu tiên, lý do cũ được xóa. */}
                 <div className="flex flex-col md:flex-row md:items-start gap-3 md:gap-4">
                   <label className={`inline-flex items-center gap-2.5 text-sm font-semibold text-slate-700 cursor-pointer ${INLINE_LABEL_CLASS}`}>
                     <input
@@ -164,6 +169,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                   )}
                 </div>
 
+                {/* Chọn đối tượng khám để xác định có cần nhập và xác minh BHYT hay không. */}
                 <RadioRow
                   name="visit-type"
                   label="Loại lượt khám"
@@ -183,6 +189,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                   </div>
                 )}
 
+                {/* Ô BHYT ghi mã vào form.cardNumber. Nút Xác minh gọi verifyCard của hook. */}
                 {form.visitType === 'BHYT' && (
                   <VisitInsuranceField
                     inline
@@ -195,6 +202,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                   />
                 )}
 
+                {/* Lưu chữ lễ tân nhập vào form.reason để dùng khi kiểm tra và tạo payload. */}
                 <Field
                   id="visit-reason"
                   label="Lý do khám"
@@ -215,6 +223,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                   />
                 </Field>
 
+                {/* Nếu gắn lịch tái khám, nơi giới thiệu được đặt là Tự đến và ô chọn bị khóa. */}
                 <RadioRow
                   name="visit-referral"
                   label="Nơi giới thiệu"
@@ -224,7 +233,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                   disabled={intakeType === 'FOLLOW_UP'}
                   hint={intakeType === 'FOLLOW_UP' ? 'Lượt tái khám theo lịch hẹn: nơi giới thiệu là Tự đến.' : undefined}
                 />
-                {/* BR-129: the referring facility's diagnosis is entered by the Doctor in the examination, not here. */}
+                {/* BR-129: Bác sĩ nhập chẩn đoán của nơi giới thiệu ở bước khám lâm sàng. */}
               </div>
             </FormSection>
 
@@ -247,6 +256,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
               }
             >
               <div className="space-y-3">
+                {/* Truyền danh sách phòng, số lượt chờ và ID phòng đang chọn cho bộ chọn phòng. */}
                 {roomNotice && <FormAlert>{roomNotice}</FormAlert>}
                 <VisitRoomPicker
                   rooms={rooms.list}
@@ -276,6 +286,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
                 <X className="w-4 h-4" />
                 Hủy
               </button>
+              {/* Tiếp tục kiểm tra form và mở xác nhận. Nút tạm khóa trong lúc xác minh BHYT. */}
               <button
                 type="button"
                 onClick={openConfirm}
@@ -288,6 +299,7 @@ export function ReceptionistVisitRegisterPage({ patientApi = defaultPatientApi, 
             </div>
         </div>
 
+        {/* Hộp thoại nhận dữ liệu xem trước. Nút xác nhận bên trong gọi register để tạo lượt khám. */}
         {confirm && (
           <VisitConfirmModal
             patient={patient}
