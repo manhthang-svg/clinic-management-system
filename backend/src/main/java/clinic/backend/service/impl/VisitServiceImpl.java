@@ -119,29 +119,37 @@ public class VisitServiceImpl implements VisitService {
     private final FollowUpValidity followUpValidity;
     private final Clock clock;
 
-    // UC-40 buoc 11-14: dang ky luot kham (BR-11, BR-13 -> BR-18, BR-34, BR-53, BR-94 -> BR-96, BR-124)
+    // UC-40: Xác nhận đăng ký, tạo lượt khám và phiếu thu phí khám ban đầu.
     @Override
     @Transactional
     public VisitResponse createVisit(StaffPrincipal principal, CreateVisitRequest request) {
+        // Chặn đăng ký trùng nếu bệnh nhân đã có lượt đang mở, rồi tải hồ sơ bệnh nhân.
         rejectExistingActiveVisit(request.patientId());
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new AppException(ErrorCode.PATIENT_NOT_FOUND));
+        // Kiểm tra lại phòng đã chọn còn hoạt động và có bác sĩ trực trong ca đăng ký.
         Room room = requireAvailableExaminationRoom(request.roomId());
+        // Nếu chọn ưu tiên, lý do phải thuộc danh mục hợp lệ cho lượt mới.
         PriorityReason priorityReason = parsePriorityReason(request.isPriority(), request.priorityReason());
+        // Xác minh lại mã BHYT khi tạo lượt. Lượt dịch vụ dùng thông tin bảo hiểm không áp dụng.
         InsuranceData insurance = resolveInsurance(patient, request);
+        // Nếu gắn lịch tái khám, khóa lịch và kiểm tra bệnh nhân, phiên bản, trạng thái và thời hạn sử dụng.
         FollowUpAppointment appointment = lockAppointment(request, patient);
+        // Lấy dịch vụ khám đang cấu hình để tính phí chính thức và phần BHYT, bệnh nhân chi trả.
         MedicalService examinationService = requireExaminationService();
         FeeCalculation fee = calculateFee(examinationService, insurance);
 
         Instant now = clock.instant();
         LocalDate queueDate = LocalDate.ofInstant(now, CLINIC_ZONE);
         VisitStatus initialStatus = initialStatusFor(request.doituongbnLoai(), fee);
-        // I1-D48: a visit that must pay first gets its number when the fee is paid (PaymentCompletionService).
+        // Lượt vào hàng chờ ngay lấy số theo phòng và ngày. Lượt phải thu trước lấy số sau thanh toán.
         Integer queueNumber = initialStatus == VisitStatus.WAITING
                 ? queueCounterRepository.takeNext(room.getId(), queueDate)
                 : null;
+        // Sinh mã đăng ký riêng cho lượt khám, kể cả khi chưa có số thứ tự.
         String registrationCode = "DK%010d".formatted(visitRepository.nextRegistrationCode());
 
+        // Tạo lượt khám từ thông tin form, người đăng ký, dữ liệu BHYT đã xác minh và trạng thái ban đầu.
         Visit visit = new Visit(
                 ids.next(), now, registrationCode, patient.getId(), room.getId(), principal.accountId(), now,
                 request.doituongbnLoai(), insurance.submittedCode(), insurance.socialInsuranceNumber(),
@@ -153,11 +161,11 @@ public class VisitServiceImpl implements VisitService {
                 initialStatus,
                 insurance.status());
 
-        // BR-129: the referring facility's diagnosis is entered by the Doctor during the clinical examination, not at
-        // registration, so a new visit starts without it.
+        // BR-129: Chẩn đoán của nơi giới thiệu do bác sĩ nhập sau. Gắn ID lịch hẹn nếu đây là lượt tái khám.
         if (appointment != null) {
             visit.linkFollowUpAppointment(appointment.getId());
         }
+        // Ghi lượt khám xuống DB và bắt lỗi ràng buộc nếu hai yêu cầu đồng thời cùng tạo lượt cho một bệnh nhân.
         Visit savedVisit;
         try {
             savedVisit = visitRepository.saveAndFlush(visit);
@@ -167,14 +175,16 @@ public class VisitServiceImpl implements VisitService {
             }
             throw exception;
         }
+        // Tạo phiếu thu EXAMINATION_FEE và dòng phí khám gắn với lượt vừa lưu.
         paymentRepository.save(createExaminationPayment(savedVisit, examinationService, fee, now));
 
         if (appointment != null) {
+            // Khi tạo lượt tái khám thành công, đánh dấu lịch đã đến và liên kết với lượt vừa tạo.
             appointment.markArrived(savedVisit.getId(), now);
             appointmentRepository.save(appointment);
         }
 
-        // UC-40 records no audit entry for the registration (the specification has no audit step).
+        // UC-40 không có bước ghi audit đăng ký. Trả dữ liệu lượt vừa tạo để frontend tải phiếu khám.
         return toResponse(savedVisit);
     }
 

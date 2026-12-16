@@ -34,7 +34,7 @@ export const patientApi = {
         return apiClient.request(`/patients/possible-duplicates?${query}`, { signal });
     },
 
-    // UC-37: tao ho so benh nhan
+    // UC-37: tao ho so benh nhan PatientController
     create(data) {
         return apiClient.request('/patients', {
             method: 'POST',
