@@ -1,3 +1,4 @@
+// validate form lâm sàng
 import { MSG12, MSG80, MSG102, msg56 } from '../visits/useVisitForm';
 
 /** UC-47 Khám lâm sàng: kiểm tra phía client và thông báo (chỉ để phản hồi nhanh; backend quyết định). */
@@ -136,15 +137,19 @@ function checkLength(errors, key, value, label, min, max, required) {
  * còn trong ô tìm ICD-10: chữ này không được lưu, nên còn chữ thì chặn lưu cho đến khi chọn một mã.
  */
 export function validateExamination(form, mode, pendingIcdQuery = '') {
+    // Ghi lỗi theo tên trường để form hiển thị đúng ô cần sửa.
     const errors = {};
+    // Lý do khám là bắt buộc và phải có từ 2 đến 1.000 ký tự sau khi bỏ khoảng trắng hai đầu.
     checkLength(errors, 'reason', form.reason, 'Lý do khám / triệu chứng chính', 2, 1000, true);
-    // BR-129: chỉ lượt khám do cơ sở y tế giới thiệu mới có chẩn đoán của nơi giới thiệu.
+    // BR-129: Bắt buộc nhập chẩn đoán của nơi giới thiệu khi bệnh nhân do cơ sở y tế giới thiệu.
     if (form.referralSource === REFERRAL_HEALTH_FACILITY) {
         checkLength(errors, 'referralDiagnosis', form.referralDiagnosis ?? '', 'Chẩn đoán của nơi giới thiệu',
             2, 1000, true);
     }
+    // Có thể để trống phần Toàn thân. Nếu nhập thì giới hạn tối đa 4.000 ký tự.
     checkLength(errors, 'generalExam', form.generalExam, 'Toàn thân', 0, 4000, false);
 
+    // Cần ít nhất một chỉ số sinh hiệu. Kiểm tra từng giá trị đã nhập theo khoảng trong VITAL_RULES.
     const entered = Object.keys(VITAL_RULES).filter((key) => String(form[key] ?? '').trim() !== '');
     if (entered.length === 0) errors.vitals = MSG.VITALS_REQUIRED;
     entered.forEach((key) => {
@@ -152,20 +157,24 @@ export function validateExamination(form, mode, pendingIcdQuery = '') {
         const [, , min, max] = VITAL_RULES[key];
         if (!Number.isFinite(value) || value < min || value > max) errors[key] = MSG.vitalOutOfRange(VITAL_RULES[key]);
     });
+    // Khi cả hai giá trị huyết áp hợp lệ, kiểm tra tâm trương phải nhỏ hơn tâm thu.
     if (!errors.systolic && !errors.diastolic && entered.includes('systolic') && entered.includes('diastolic')
         && Number(form.diastolic) >= Number(form.systolic)) {
         errors.diastolic = MSG.DIASTOLIC_NOT_BELOW_SYSTOLIC;
     }
 
+    // Kiểm tra từng mục khám bộ phận. Nếu có ghi chú thì mục đó phải có nội dung khám.
     ORGAN_FIELDS.forEach(([key, label]) => {
         const hasNotes = form[notesKey(key)].trim() !== '';
         checkLength(errors, key, form[key], `Kết quả khám ${label.toLocaleLowerCase('vi')}`, 2, 2000, hasNotes);
         checkLength(errors, notesKey(key), form[notesKey(key)], 'Ghi chú', 0, 500, false);
     });
 
+    // Khi chuyển bước phải chọn ít nhất một mã ICD-10. Lưu nháp cho phép để trống chẩn đoán.
     if (mode === 'CONTINUE') {
         if (!form.diagnoses?.length) errors.preliminaryDiagnosis = MSG.DIAGNOSIS_REQUIRED;
     }
+    // Còn chữ trong ô tìm ICD-10 thì yêu cầu chọn kết quả hoặc xóa chữ đó trước khi lưu.
     if (pendingIcdQuery.trim()) errors.preliminaryDiagnosis = MSG.ICD10_NOT_SELECTED;
     return errors;
 }

@@ -325,6 +325,7 @@ export function ConclusionPanel({ visitId, api = defaultVisitApi, onSaved, onClo
                 onClose={() => setDiscouragedCode(null)}
             />
         </form>
+         {/* xác nhận kết luận */}
         <ConfirmConclusionSection
             visitId={visitId}
             saved={Boolean(data?.conclusionId)}

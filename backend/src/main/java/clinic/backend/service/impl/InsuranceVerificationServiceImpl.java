@@ -58,7 +58,7 @@ public class InsuranceVerificationServiceImpl implements InsuranceVerificationSe
         boolean dateOfBirthMatches = dateOfBirthMatches(card, patient.getNgaysinh());
         boolean ownerMatches;
         String verificationMethod;
-        // Có CCCD ở cả hai nguồn thì so thêm CCCD. Nếu thiếu ở một bên thì so thêm giới tính.
+        // Có CCCD ở cả hai nguồn ho so va bhxh thì so thêm CCCD. Nếu thiếu ở một bên thì so thêm giới tính.
         if (compareByIdentity) {
             verificationMethod = "IDENTITY";
             ownerMatches = card.identityNumber().equals(patient.getCccdSo())
