@@ -1,3 +1,4 @@
+// trang khám lâm sàng
 import { useId, useState } from 'react';
 import { Activity, ArrowRightLeft, CalendarDays, ClipboardList, ClipboardPlus, FileCheck2, FolderHeart, HeartPulse, LoaderCircle, Pill, Save, Stethoscope, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';

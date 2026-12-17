@@ -204,7 +204,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                         "reason", "NO_TECHNICIAN_ON_DUTY"));
             }
         }
-        // lay danh sach phong co dch vu
+        // lay danh sach phong co dch vu, cho vào phòng luôn nếu là bhyt
         // BR-50-01: only an insurance visit gets its rooms now. A self-pay visit gets them when the receipt is paid
         // (BR-50-02, PaymentCompletionService), or at once from the least busy room when the receipt is 0 VND.
         boolean roomsAtOrder = visit.getDoituongbnLoai() == VisitDoituongbnLoai.BHYT;

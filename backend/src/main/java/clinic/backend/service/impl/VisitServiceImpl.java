@@ -179,7 +179,7 @@ public class VisitServiceImpl implements VisitService {
         paymentRepository.save(createExaminationPayment(savedVisit, examinationService, fee, now));
 
         if (appointment != null) {
-            // Khi tạo lượt tái khám thành công, đánh dấu lịch đã đến và liên kết với lượt vừa tạo.
+            // Khi tạo lượt tái khám thành công nếu có, đánh dấu lịch đã đến và liên kết với lượt vừa tạo.
             appointment.markArrived(savedVisit.getId(), now);
             appointmentRepository.save(appointment);
         }
@@ -981,6 +981,7 @@ public class VisitServiceImpl implements VisitService {
     /**
      * BR-15: an insurance visit joins the waiting list at once and its fee stays pending until after the
      * conclusion; a self-paid visit waits for the cashier unless the patient pays nothing.
+     * chuyển trạng thái thành waiting cho bhyt
      */
     private static VisitStatus initialStatusFor(VisitDoituongbnLoai visitType, FeeCalculation fee) {
         if (visitType == VisitDoituongbnLoai.BHYT || fee.patientAmount().signum() == 0) {

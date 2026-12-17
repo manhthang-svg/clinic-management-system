@@ -47,6 +47,7 @@ public class ConclusionController {
     }
 
     // UC-56 buoc 5-8: luu ket luan (BR-31, BR-47, BR-51, BR-106, BR-119)
+    // ConclusionServiceImpl.save()
     @PutMapping("/visits/{visitId}")
     @Operation(summary = "Lưu kết luận; bệnh án vẫn mở")
     public ApiResponse<ConclusionResponse> save(
