@@ -94,19 +94,21 @@ public class PatientServiceImpl implements PatientService {
         return value.trim();
     }
 
-    // UC-37 buoc 4-8: tao ho so benh nhan (BR-12, BR-82 -> BR-92)
-    // UC-37: tao ho so benh nhan moi
+    // UC-37: Kiểm tra yêu cầu, tạo hồ sơ bệnh nhân và ghi nhật ký trong cùng giao dịch.
     @Override
     @Transactional
     public PatientResponse createPatient(UUID createdByAccountId, CreatePatientRequest request) {
+        // Bỏ khoảng trắng hai đầu số giấy tờ và chuyển giá trị rỗng thành null trước khi kiểm tra.
         String cccdSo = normalize(request.cccdSo());
         String hochieuSo = normalize(request.hochieuSo());
+        // Kiểm tra ngày sinh và thông tin liên hệ bắt buộc theo tuổi bệnh nhân.
         checkAgeRules(request);
+        // Kiểm tra giấy tờ theo tuổi và đối tượng. Kiểm tra tỉnh/thành, xã/phường khi bắt buộc.
         checkIdentification(request.ngaysinh(), occupationCode(request.nghenghiep(), request.nghenghiepMa(), null),
                 cccdSo, hochieuSo);
         checkResidence(occupationCode(request.nghenghiep(), request.nghenghiepMa(), null),
                 request.xaphuong(), request.tinhthanh());
-        // CCCD / ho chieu da co ho so thi bao trung (BR-12, MSG19)
+        // BR-12: Tra DB theo CCCD hoặc hộ chiếu. Nếu đã có hồ sơ, trả lỗi kèm thông tin để mở hồ sơ đó.
         if (cccdSo != null) {
             patientRepository.findByCccdSo(cccdSo).ifPresent(existing -> identificationExists("cccdSo", existing));
         }
@@ -115,12 +117,14 @@ public class PatientServiceImpl implements PatientService {
                     .ifPresent(existing -> identificationExists("hochieuSo", existing));
         }
 
+        // Sinh mã bệnh nhân chưa được sử dụng và lấy thời điểm tạo hồ sơ.
         String mabenhnhan = uniquePatientCode();
         Instant now = clock.instant();
+        // Xác định mã nghề nghiệp và mã nước để lưu cùng thông tin hành chính.
         String nghenghiepMa = occupationCode(request.nghenghiep(), request.nghenghiepMa(), null);
         String ngoaikieuMa = countryCode(nghenghiepMa, request.ngoaikieu(), request.ngoaikieuMa());
 
-        // tao va luu ho so
+        // Tạo entity với UUID, thông tin bệnh nhân, người thân và tài khoản lễ tân lấy từ JWT.
         Patient patient = new Patient(
                 uuidV7Generator.next(),
                 now,
@@ -153,10 +157,11 @@ public class PatientServiceImpl implements PatientService {
                 createdByAccountId
         );
 
+        // Lưu entity vào bảng patients rồi ghi audit CREATE gắn với hồ sơ vừa tạo.
         Patient savedPatient = patientRepository.save(patient);
-        // ghi audit log tao ho so
         auditLogService.recordBusinessChange(createdByAccountId, AuditLogAction.CREATE, PATIENT_AUDIT_ENTITY,
                 savedPatient.getId(), null, Map.of("mabenhnhan", mabenhnhan), now);
+        // Trả DTO có ID và mã bệnh nhân để frontend mở trang chi tiết hồ sơ mới.
         return toResponse(savedPatient);
     }
 

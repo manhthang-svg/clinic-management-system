@@ -83,7 +83,7 @@ export function occupationCode(name) {
 // lua chon cho o Nghe nghiep (khong bat buoc); nghe nghiep cu go tu do van hien de khong mat du lieu
 export function occupationOptions(current) {
     const options = [{ value: '', label: 'Chưa chọn' },
-        ...OCCUPATIONS.map(({ name }) => ({ value: name, label: name }))];
+    ...OCCUPATIONS.map(({ name }) => ({ value: name, label: name }))];
     return current && !occupationCode(current) ? [options[0], { value: current, label: current }, ...options.slice(1)]
         : options;
 }
@@ -116,7 +116,7 @@ export function isForeigner(form) {
 // (danh muc nuoc khong co Viet Nam).
 export function countryOptions(current, foreigner = true) {
     const options = [{ value: '', label: foreigner ? 'Chưa chọn' : 'Việt Nam' },
-        ...COUNTRIES.map(({ name }) => ({ value: name, label: name }))];
+    ...COUNTRIES.map(({ name }) => ({ value: name, label: name }))];
     return current && !countryCode(current) ? [options[0], { value: current, label: current }, ...options.slice(1)]
         : options;
 }
@@ -261,6 +261,7 @@ export const msg57 = (count) =>
 export const msg19 = (field, code, name) => `Đã có bệnh nhân với số định danh này (${code} – ${name}).`;
 
 // tinh tuoi tu ngay sinh tren form, sai ngay thi tra null
+// Tính tuổi từ ngày sinh hợp lệ. Trả null nếu ngày sai định dạng, ở tương lai hoặc vượt giới hạn 120 tuổi.
 export function formAge(form, today) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.ngaysinh) || form.ngaysinh > today) return null;
     const birthDate = new Date(`${form.ngaysinh}T00:00:00Z`);
@@ -285,29 +286,29 @@ const TEXT_LENGTH_LIMITS = {
     nguoithanQuanhe: 50,
 };
 
-// kiem tra form, tra ve { truong: loi } (rong la hop le)
+// Kiểm tra dữ liệu form và trả lỗi theo tên trường. Object rỗng nghĩa là form hợp lệ.
 export function validatePatientForm(form, today) {
     const errors = {};
     const text = (field) => (form[field] ?? '').trim();
     const require = (field) => { if (!text(field)) errors[field] = FIELD_MSG.REQUIRED; };
 
+    // Kiểm tra các trường hành chính bắt buộc, định dạng họ tên và giá trị giới tính.
     require('hoten');
     if (text('hoten').length > MAX_NAME_LENGTH) errors.hoten = FIELD_MSG.TOO_LONG;
     else if (text('hoten') && !NAME_REGEX.test(text('hoten'))) errors.hoten = FIELD_MSG.INVALID_FORMAT;
     require('diachi');
     require('gioitinh');
     if (text('gioitinh') && !/^[123]$/.test(text('gioitinh'))) errors.gioitinh = FIELD_MSG.INVALID_FORMAT;
-    // noi cu tru va nghe nghiep: can cho bieu mau benh an va du lieu XML BHYT (ma tinh, ma xa, ma nghe nghiep).
-    // Ngoai kieu co the khong cu tru o Viet Nam: khong bat buoc tinh, xa (dia chi van bat buoc)
+    // Địa chỉ bắt buộc với mọi bệnh nhân. Tỉnh/thành và xã/phường bắt buộc với người ngoài diện ngoại kiều.
     if (!isForeigner(form)) {
         require('tinhthanh');
         require('xaphuong');
     }
     require('nghenghiep');
     require('dantoc');
-    // ma dan toc khong co o nhap rieng: thieu ma thi bao o Dan toc
+    // Nếu thiếu mã dân tộc, gắn lỗi vào ô Dân tộc vì form dùng chung ô chọn tên và mã.
     if (!errors.dantoc && !text('dantocMa')) errors.dantoc = FIELD_MSG.REQUIRED;
-    // Ngoai kieu: bat buoc chon nuoc trong danh muc; nguoi khong phai ngoai kieu thi de trong
+    // Ngoại kiều phải chọn quốc gia trong danh mục. Các đối tượng còn lại để trống thông tin này.
     if (isForeigner(form)) {
         if (!text('ngoaikieu')) errors.ngoaikieu = FIELD_MSG.REQUIRED;
         else if (!countryCode(text('ngoaikieu'))) errors.ngoaikieu = FIELD_MSG.INVALID_FORMAT;
@@ -315,14 +316,17 @@ export function validatePatientForm(form, today) {
         errors.ngoaikieu = FIELD_MSG.INVALID_FORMAT;
     }
 
+    // Phân biệt lỗi bỏ trống ngày sinh và lỗi ngày sinh không hợp lệ.
     const age = formAge(form, today);
     if (!form.ngaysinh) errors.ngaysinh = FIELD_MSG.REQUIRED;
     else if (age === null) errors.ngaysinh = FIELD_MSG.INVALID_FORMAT;
 
+    // Áp dụng giới hạn độ dài riêng của từng trường văn bản.
     for (const [field, limit] of Object.entries(TEXT_LENGTH_LIMITS)) {
         if (text(field).length > limit) errors[field] = FIELD_MSG.TOO_LONG;
     }
 
+    // Kiểm tra định dạng giấy tờ, số điện thoại và email khi có dữ liệu nhập.
     if (text('cccdSo') && !/^\d{12}$/.test(text('cccdSo'))) errors.cccdSo = FIELD_MSG.INVALID_FORMAT;
     if (text('hochieuSo') && !/^[A-Za-z0-9]{1,15}$/.test(text('hochieuSo'))) errors.hochieuSo = FIELD_MSG.INVALID_FORMAT;
     if (text('sodienthoai') && !/^\d{10}$/.test(text('sodienthoai'))) errors.sodienthoai = FIELD_MSG.INVALID_FORMAT;
@@ -332,6 +336,7 @@ export function validatePatientForm(form, today) {
         errors.sodienthoainguoithan = FIELD_MSG.INVALID_FORMAT;
     }
 
+    // Từ đủ 18 tuổi cần số điện thoại bệnh nhân. Dưới 18 tuổi cần họ tên, quan hệ và số điện thoại người thân.
     if (age !== null && age >= ADULT_AGE && !text('sodienthoai')) errors.sodienthoai = FIELD_MSG.REQUIRED;
     if (age !== null && age < ADULT_AGE) {
         require('hotennguoithan');
@@ -342,8 +347,8 @@ export function validatePatientForm(form, today) {
         if (text('hotennguoithan').length > 255) errors.hotennguoithan = FIELD_MSG.TOO_LONG;
         else if (!NAME_REGEX.test(text('hotennguoithan'))) errors.hotennguoithan = FIELD_MSG.INVALID_FORMAT;
     }
-    // BR-12, BR-83 (giong backend, ca tao va sua ho so): Ngoai kieu khong co CCCD, tu 14 tuoi bat buoc ho chieu;
-    // nguoi Viet (ca Viet kieu) tu 14 tuoi can CCCD hoac ho chieu
+    // BR-12, BR-83: Ngoại kiều để trống CCCD và cần hộ chiếu từ đủ 14 tuổi.
+    // Các đối tượng còn lại từ đủ 14 tuổi cần ít nhất một trong hai giấy tờ.
     const identificationAge = age !== null && age >= IDENTIFICATION_AGE;
     if (isForeigner(form)) {
         if (text('cccdSo')) errors.cccdSo = FIELD_MSG.NOT_ALLOWED;
@@ -354,6 +359,7 @@ export function validatePatientForm(form, today) {
     return fieldErrorMessages(errors);
 }
 
+// Form tạo mới dùng bộ quy tắc kiểm tra hành chính chung của hồ sơ bệnh nhân.
 export function validateCreatePatientForm(form, today) {
     return validatePatientForm(form, today);
 }
@@ -444,6 +450,7 @@ export function useCreatePatient(patientApi = defaultPatientApi) {
             }
         }
 
+        // Khi rời ô nhập, kiểm tra form rồi cập nhật lỗi hiển thị riêng của ô vừa rời.
         const errors = validateCreatePatientForm(nextForm, clinicToday());
         const fieldError = errors[name];
         setFieldErrors((previous) => {
@@ -468,6 +475,7 @@ export function useCreatePatient(patientApi = defaultPatientApi) {
         setDuplicates(null);
         setSubmitting(true);
         try {
+            // PatientController tiếp nhận req
             const res = await patientApi.create(buildPatientPayload(formToSave));
             const created = res?.data || res;
             toast.success(MSG.CREATED);
@@ -508,6 +516,7 @@ export function useCreatePatient(patientApi = defaultPatientApi) {
             setForm(currentForm);
         }
 
+        // Khi bấm Lưu, hiện tất cả lỗi và dừng trước các yêu cầu tìm trùng hoặc tạo hồ sơ nếu form sai.
         const errors = validateCreatePatientForm(currentForm, clinicToday());
         setFieldErrors(errors);
         if (Object.keys(errors).length > 0) {

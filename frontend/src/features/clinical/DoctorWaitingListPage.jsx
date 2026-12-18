@@ -1,3 +1,4 @@
+// trang danh sách bệnh nhân lâm sàng
 import {
     ChevronDown,
     ChevronLeft,

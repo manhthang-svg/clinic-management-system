@@ -1,6 +1,6 @@
 import { Eye, UserCheck, Play, SkipForward, Ban, CheckCircle2 } from 'lucide-react';
 
-export function DrawerActions({ canComplete, canManage, currentOrder, isCancelled, isCurrentRoomInProgress, isCurrentRoomSkipped, isCurrentRoomWaiting, onCheckInOrder, onClose, onCompleteOrder, onReturnOrder, onSkipOrder, onStartOrder }) {
+export function DrawerActions({ canComplete, canManage, currentOrder, isActionPending, isCancelled, isCurrentRoomInProgress, isCurrentRoomSkipped, isCurrentRoomWaiting, onCheckInOrder, onClose, onCompleteOrder, onSkipOrder, onStartOrder }) {
   return (
     <div className="p-4 sm:p-5 px-6 border-t border-slate-200 bg-slate-50/95 flex flex-wrap items-center justify-between gap-3 shrink-0">
       {!canManage && !canComplete ? (
@@ -35,6 +35,7 @@ export function DrawerActions({ canComplete, canManage, currentOrder, isCancelle
               <>
                 <button
                   type="button"
+                  disabled={isActionPending}
                   onClick={() => onStartOrder(currentOrder)}
                   className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-extrabold text-white bg-[#0d9488] hover:bg-[#0f766e] rounded-xl shadow-sm hover:shadow transition-all cursor-pointer active:scale-95"
                 >
@@ -62,6 +63,7 @@ export function DrawerActions({ canComplete, canManage, currentOrder, isCancelle
                 </span>
                 <button
                   type="button"
+                  disabled={isActionPending}
                   onClick={() => onStartOrder(currentOrder)}
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white bg-[#0d9488] hover:bg-[#0f766e] rounded-xl shadow-sm hover:shadow transition-all cursor-pointer active:scale-95"
                 >
@@ -78,17 +80,15 @@ export function DrawerActions({ canComplete, canManage, currentOrder, isCancelle
               </span>
             )}
 
-            {canComplete && isCurrentRoomInProgress && onReturnOrder && (
-              <button type="button" onClick={() => onReturnOrder(currentOrder)} className="px-5 py-2.5 border border-amber-300 rounded-xl text-amber-800 font-semibold">Trả về</button>
-            )}
             {canComplete && isCurrentRoomInProgress && onCompleteOrder && (
               <button
                 type="button"
+                disabled={isActionPending}
                 onClick={() => onCompleteOrder(currentOrder)}
                 className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm hover:shadow transition-all cursor-pointer active:scale-95"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Hoàn thành kỹ thuật</span>
+                <span>Chuyển sang chờ kết quả</span>
               </button>
             )}
 

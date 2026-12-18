@@ -53,7 +53,6 @@ export const dutyScheduleApi = {
       body: {
         startDate: data.startDate,
         endDate: data.endDate,
-        items: (data.items || []).map(toDutyPayload),
       },
     });
   },

@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ApiError from '../../apis/apiError';
 import technicianApi from './technicianApi';
@@ -20,7 +20,6 @@ vi.mock('./technicianApi', () => ({
     skipOrder: vi.fn(),
     unskipOrder: vi.fn(),
     completeOrder: vi.fn(),
-    returnToWaiting: vi.fn(),
   },
 }));
 
@@ -31,12 +30,18 @@ const inProgress = {
   doctorRoom: 'PK Nội 1', orderTime: '08:00', status: 'IN_PROGRESS', canComplete: true, isSkipped: false, isCheckedIn: true, allOrdersToday: [],
 };
 
+function ResultFormRoute() {
+  const { orderId } = useParams();
+  return <p>Phiếu nhập kết quả {orderId}</p>;
+}
+
 function renderPage() {
   render(
     <MemoryRouter initialEntries={['/technician/queue']}>
       <Routes>
         <Route path="/technician/queue" element={<TechnicianQueuePage />} />
-        <Route path="/technician/results/:orderId" element={<p>Màn nhập kết quả</p>} />
+        <Route path="/technician/results" element={<p>Danh sách chờ nhập kết quả</p>} />
+        <Route path="/technician/results/:orderId" element={<ResultFormRoute />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -56,23 +61,13 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
       items: [inProgress], stats: { total: 1, waiting: 0, priority: 0, skipped: 0 }, canManage: true,
     });
     technicianApi.completeOrder.mockResolvedValue({ ...inProgress, status: 'PENDING_RESULT' });
-    technicianApi.returnToWaiting.mockResolvedValue({ ...inProgress, status: 'WAITING' });
   });
 
-  it('requires a reason and returns the performer’s service to the queue without changing its number', async () => {
-    const user = userEvent.setup();
+  it('does not show the return or performed buttons on existing in-progress orders', async () => {
     renderPage();
-    await user.click(within(await rowOf(inProgress.patientName)).getByRole('button', { name: 'Trả về' }));
-    const dialog = screen.getByRole('dialog', { name: 'Trả chỉ định về hàng chờ' });
-    await user.click(within(dialog).getByRole('button', { name: 'Trả về hàng chờ' }));
-    expect(within(dialog).getByText(PERFORM_MESSAGES.reasonRequired)).toBeVisible();
-    expect(technicianApi.returnToWaiting).not.toHaveBeenCalled();
-    technicianApi.getQueue.mockResolvedValue({ items: [{ ...inProgress, status: 'WAITING', canComplete: false }], stats: { total: 1 }, canManage: true });
-    await user.type(within(dialog).getByLabelText('Lý do *'), 'Bệnh nhân chưa chuẩn bị');
-    await user.click(within(dialog).getByRole('button', { name: 'Trả về hàng chờ' }));
-    await waitFor(() => expect(technicianApi.returnToWaiting).toHaveBeenCalledWith(inProgress.id, 'Bệnh nhân chưa chuẩn bị'));
-    expect(await screen.findByText('#07')).toBeVisible();
-    expect(toast.success).toHaveBeenCalledWith(PERFORM_MESSAGES.returned);
+    const row = within(await rowOf(inProgress.patientName));
+    expect(row.queryByRole('button', { name: 'Trả về' })).not.toBeInTheDocument();
+    expect(row.queryByRole('button', { name: 'Đã thực hiện' })).not.toBeInTheDocument();
   });
 
   it('shows the unassigned-room notice after the room list loads', async () => {
@@ -86,7 +81,7 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(within(await rowOf('Nguyễn Văn Bình')).getByRole('button', { name: 'Đã thực hiện' }));
+    await user.click(within(await rowOf('Nguyễn Văn Bình')).getByRole('button', { name: 'Chuyển sang chờ kết quả' }));
 
     expect(technicianApi.completeOrder).toHaveBeenCalledWith('detail-1');
     expect(toast.success).toHaveBeenCalledWith(
@@ -124,25 +119,23 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     renderPage();
 
     const row = within(await rowOf(inProgress.patientName));
-    expect(row.getByRole('button', { name: 'Trả về' })).toBeEnabled();
+    expect(row.queryByRole('button', { name: 'Trả về' })).not.toBeInTheDocument();
     expect(within(await rowOf(waiting.patientName)).queryByRole('button', { name: 'Tiếp nhận' })).not.toBeInTheDocument();
-    await user.click(row.getByRole('button', { name: 'Đã thực hiện' }));
+    await user.click(row.getByRole('button', { name: 'Chuyển sang chờ kết quả' }));
 
     expect(technicianApi.completeOrder).toHaveBeenCalledWith(inProgress.id);
   });
 
-  it('keeps an accepted service in the queue as in progress until the technician confirms it was performed', async () => {
+  it('refreshes the active queue after acceptance and opens the accepted service only from the toast', async () => {
     const waiting = { ...inProgress, status: 'WAITING', canComplete: false, canManageOrder: true };
     const other = {
       ...waiting, id: 'other-detail', orderId: 'other-order', patientName: 'Trần Văn Nam', canManageOrder: false,
     };
     const response = { canManage: true, hasOwnWork: true, items: [waiting, other] };
     technicianApi.getQueue.mockResolvedValue(response);
-    technicianApi.acceptOrder.mockImplementation(async () => {
-      technicianApi.getQueue.mockResolvedValue({
-        ...response,
-        items: [{ ...waiting, status: 'IN_PROGRESS', canComplete: true }, other],
-      });
+    technicianApi.acceptOrder.mockImplementationOnce(async () => {
+      technicianApi.getQueue.mockResolvedValue({ ...response, items: [other] });
+      return { ...waiting, status: 'PENDING_RESULT' };
     });
     const user = userEvent.setup();
     renderPage();
@@ -152,10 +145,31 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
 
     expect(technicianApi.acceptOrder).toHaveBeenCalledWith(waiting.id);
     expect(technicianApi.completeOrder).not.toHaveBeenCalled();
-    const row = within(await rowOf(waiting.patientName));
-    expect(await row.findByText('Đang thực hiện')).toBeInTheDocument();
-    await user.click(row.getByRole('button', { name: 'Đã thực hiện' }));
-    expect(technicianApi.completeOrder).toHaveBeenCalledWith(waiting.id);
+    await waitFor(() => expect(screen.queryByText(waiting.patientName)).not.toBeInTheDocument());
+    expect(await screen.findByText(other.patientName)).toBeVisible();
+    const queueTab = screen.getByRole('button', { name: /Hàng đợi vào phòng/ });
+    expect(within(queueTab).getByText('1')).toBeVisible();
+    expect(toast.success).toHaveBeenCalledWith(
+      PERFORM_MESSAGES.performed,
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Nhập KQ ngay' }) }),
+    );
+    const [, { action }] = toast.success.mock.lastCall;
+    await act(async () => action.onClick());
+    expect(await screen.findByText(`Phiếu nhập kết quả ${waiting.id}`)).toBeVisible();
+  });
+
+  it('stays in the queue and shows an error if acceptance fails', async () => {
+    const waiting = { ...inProgress, status: 'WAITING', canComplete: false, canManageOrder: true };
+    technicianApi.getQueue.mockResolvedValue({ items: [waiting], stats: { total: 1 }, canManage: true });
+    technicianApi.acceptOrder.mockRejectedValueOnce(new Error('Không thể tiếp nhận bệnh nhân.'));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(within(await rowOf(waiting.patientName)).getByRole('button', { name: 'Tiếp nhận' }));
+
+    expect(toast.error).toHaveBeenCalledWith('Không thể tiếp nhận bệnh nhân.');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(await rowOf(waiting.patientName)).toBeInTheDocument();
   });
 
   it.each([
@@ -168,7 +182,7 @@ describe('TechnicianQueuePage – UC-66 Perform Paraclinical Order', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(within(await rowOf('Nguyễn Văn Bình')).getByRole('button', { name: 'Đã thực hiện' }));
+    await user.click(within(await rowOf('Nguyễn Văn Bình')).getByRole('button', { name: 'Chuyển sang chờ kết quả' }));
 
     expect(toast.error).toHaveBeenCalledWith(message);
   });

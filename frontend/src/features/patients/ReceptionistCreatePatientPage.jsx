@@ -1,3 +1,4 @@
+// trang tạo hồ sơ bệnh nhân mới
 import { ChevronRight, House, Save } from 'lucide-react';
 import { useCreatePatient, ADULT_AGE, IDENTIFICATION_AGE, MSG, formAge, msg57 } from './usePatientForm';
 import { Dialog } from './PatientFormFields';

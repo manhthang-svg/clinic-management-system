@@ -7,8 +7,10 @@ import java.util.UUID;
 
 import clinic.backend.entity.ParaclinicalOrderDetail;
 import clinic.backend.enums.ParaclinicalOrderDetailStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -99,6 +101,14 @@ public interface ParaclinicalOrderDetailRepository extends JpaRepository<Paracli
 
     // UC-46, UC-63 -> UC-67: lay dich vu chi dinh CLS theo phieu chi dinh (BR-25)
     List<ParaclinicalOrderDetail> findByOrderId(UUID orderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select d from ParaclinicalOrderDetail d
+            where d.order.id = (select target.order.id from ParaclinicalOrderDetail target where target.id = :detailId)
+            order by d.id
+            """)
+    List<ParaclinicalOrderDetail> findOrderDetailsForUpdate(@Param("detailId") UUID detailId);
 
     // UC-63: lay dich vu chi dinh CLS theo phieu chi dinh (BR-25)
     List<ParaclinicalOrderDetail> findByOrderIdIn(Collection<UUID> orderIds);

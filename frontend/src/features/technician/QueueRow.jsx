@@ -3,7 +3,7 @@ import { serviceForAction } from './technicianData';
 
 const MSG48 = 'Bạn không được phân công phòng khám này hoặc đang ngoài ca trực.';
 
-export function QueueRow({ actionLoadingId, activeTab, completableService, detailLoadingId, handleCheckInOrder, handleCompleteOrder, handleOpenDetail, handleOpenReacceptModal, handleOpenReturn, handleSkipOrder, handleStartOrder, handleUnskipOrder, manageableService, openResult, order }) {
+export function QueueRow({ actionLoadingId, activeTab, completableService, detailLoadingId, handleCheckInOrder, handleCompleteOrder, handleOpenDetail, handleOpenReacceptModal, handleSkipOrder, handleStartOrder, handleUnskipOrder, manageableService, openResult, order }) {
   const isPriority = order.priority === 'PRIORITY';
   const isWaiting = order.status === 'WAITING';
   const isSkipped = order.isSkipped || order.status === 'SKIPPED';
@@ -252,12 +252,13 @@ export function QueueRow({ actionLoadingId, activeTab, completableService, detai
             </button>
           </div>
         ) : (
-          /* Thao tác Tab 2: Tiếp nhận, Bỏ qua / Nhận lại / Đã thực hiện */
+          /* Thao tác Tab 2: Tiếp nhận, Bỏ qua hoặc Nhận lại */
           <div className="flex items-center justify-center gap-1.5">
             {/* Nút Tiếp nhận (khi WAITING) */}
             {isWaiting && (
               <button
                 type="button"
+                disabled={isRowBusy}
                 onClick={(e) => handleStartOrder(order, e)}
                 className="h-7 inline-flex items-center gap-1 px-2 text-[10.5px] font-bold text-white bg-[#0d9488] hover:bg-[#0f766e] rounded-lg shadow-2xs transition-all cursor-pointer active:scale-95 shrink-0"
                 title="Tiếp nhận bệnh nhân vào phòng máy"
@@ -306,19 +307,13 @@ export function QueueRow({ actionLoadingId, activeTab, completableService, detai
             )}
 
             {canComplete && (
-              <button type="button" disabled={isRowBusy} onClick={(e) => { e.stopPropagation(); handleOpenReturn(order); }} className="px-2 py-1 text-xs font-semibold text-amber-800 border border-amber-300 rounded-lg disabled:opacity-50">
-                Trả về
-              </button>
-            )}
-            {canComplete && (
               <button
                 type="button"
                 disabled={isRowBusy}
                 onClick={(e) => { e.stopPropagation(); handleCompleteOrder(order); }}
                 className="h-7 inline-flex items-center gap-1 px-2.5 text-[10.5px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-2xs transition-all cursor-pointer active:scale-95 shrink-0 disabled:opacity-50"
-                title="Xác nhận đã thực hiện xong dịch vụ"
               >
-                <span>Đã thực hiện</span>
+                <span>Chuyển sang chờ kết quả</span>
               </button>
             )}
           </div>

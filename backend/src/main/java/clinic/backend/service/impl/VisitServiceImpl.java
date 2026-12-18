@@ -119,29 +119,37 @@ public class VisitServiceImpl implements VisitService {
     private final FollowUpValidity followUpValidity;
     private final Clock clock;
 
-    // UC-40 buoc 11-14: dang ky luot kham (BR-11, BR-13 -> BR-18, BR-34, BR-53, BR-94 -> BR-96, BR-124)
+    // UC-40: Xác nhận đăng ký, tạo lượt khám và phiếu thu phí khám ban đầu.
     @Override
     @Transactional
     public VisitResponse createVisit(StaffPrincipal principal, CreateVisitRequest request) {
+        // Chặn đăng ký trùng nếu bệnh nhân đã có lượt đang mở, rồi tải hồ sơ bệnh nhân.
         rejectExistingActiveVisit(request.patientId());
         Patient patient = patientRepository.findById(request.patientId())
                 .orElseThrow(() -> new AppException(ErrorCode.PATIENT_NOT_FOUND));
+        // Kiểm tra lại phòng đã chọn còn hoạt động và có bác sĩ trực trong ca đăng ký.
         Room room = requireAvailableExaminationRoom(request.roomId());
+        // Nếu chọn ưu tiên, lý do phải thuộc danh mục hợp lệ cho lượt mới.
         PriorityReason priorityReason = parsePriorityReason(request.isPriority(), request.priorityReason());
+        // Xác minh lại mã BHYT khi tạo lượt. Lượt dịch vụ dùng thông tin bảo hiểm không áp dụng.
         InsuranceData insurance = resolveInsurance(patient, request);
+        // Nếu gắn lịch tái khám, khóa lịch và kiểm tra bệnh nhân, phiên bản, trạng thái và thời hạn sử dụng.
         FollowUpAppointment appointment = lockAppointment(request, patient);
+        // Lấy dịch vụ khám đang cấu hình để tính phí chính thức và phần BHYT, bệnh nhân chi trả.
         MedicalService examinationService = requireExaminationService();
         FeeCalculation fee = calculateFee(examinationService, insurance);
 
         Instant now = clock.instant();
         LocalDate queueDate = LocalDate.ofInstant(now, CLINIC_ZONE);
         VisitStatus initialStatus = initialStatusFor(request.doituongbnLoai(), fee);
-        // I1-D48: a visit that must pay first gets its number when the fee is paid (PaymentCompletionService).
+        // Lượt vào hàng chờ ngay lấy số theo phòng và ngày. Lượt phải thu trước lấy số sau thanh toán.
         Integer queueNumber = initialStatus == VisitStatus.WAITING
                 ? queueCounterRepository.takeNext(room.getId(), queueDate)
                 : null;
+        // Sinh mã đăng ký riêng cho lượt khám, kể cả khi chưa có số thứ tự.
         String registrationCode = "DK%010d".formatted(visitRepository.nextRegistrationCode());
 
+        // Tạo lượt khám từ thông tin form, người đăng ký, dữ liệu BHYT đã xác minh và trạng thái ban đầu.
         Visit visit = new Visit(
                 ids.next(), now, registrationCode, patient.getId(), room.getId(), principal.accountId(), now,
                 request.doituongbnLoai(), insurance.submittedCode(), insurance.socialInsuranceNumber(),
@@ -153,11 +161,11 @@ public class VisitServiceImpl implements VisitService {
                 initialStatus,
                 insurance.status());
 
-        // BR-129: the referring facility's diagnosis is entered by the Doctor during the clinical examination, not at
-        // registration, so a new visit starts without it.
+        // BR-129: Chẩn đoán của nơi giới thiệu do bác sĩ nhập sau. Gắn ID lịch hẹn nếu đây là lượt tái khám.
         if (appointment != null) {
             visit.linkFollowUpAppointment(appointment.getId());
         }
+        // Ghi lượt khám xuống DB và bắt lỗi ràng buộc nếu hai yêu cầu đồng thời cùng tạo lượt cho một bệnh nhân.
         Visit savedVisit;
         try {
             savedVisit = visitRepository.saveAndFlush(visit);
@@ -167,14 +175,16 @@ public class VisitServiceImpl implements VisitService {
             }
             throw exception;
         }
+        // Tạo phiếu thu EXAMINATION_FEE và dòng phí khám gắn với lượt vừa lưu.
         paymentRepository.save(createExaminationPayment(savedVisit, examinationService, fee, now));
 
         if (appointment != null) {
+            // Khi tạo lượt tái khám thành công nếu có, đánh dấu lịch đã đến và liên kết với lượt vừa tạo.
             appointment.markArrived(savedVisit.getId(), now);
             appointmentRepository.save(appointment);
         }
 
-        // UC-40 records no audit entry for the registration (the specification has no audit step).
+        // UC-40 không có bước ghi audit đăng ký. Trả dữ liệu lượt vừa tạo để frontend tải phiếu khám.
         return toResponse(savedVisit);
     }
 
@@ -403,7 +413,7 @@ public class VisitServiceImpl implements VisitService {
                 .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority()));
     }
 
-    // UC-43 buoc 2-8, UC-45 buoc 2-5: hang cho cua bac si (BR-14, BR-15, BR-18, BR-19, BR-21, BR-55, BR-110)
+    // UC-43, UC-45: Lấy hàng chờ của phòng bác sĩ, áp dụng bộ lọc của tab và trả dữ liệu phân trang.
     @Override
     @Transactional(readOnly = true)
     public DoctorQueueResponse getDoctorQueue(
@@ -415,10 +425,13 @@ public class VisitServiceImpl implements VisitService {
             VisitStatus interruptedStage,
             int page,
             int size) {
+        // Bộ lọc giai đoạn lúc bỏ qua chỉ áp dụng cho tab Đã bỏ qua và phải là giai đoạn chờ hợp lệ.
         validateInterruptedStageFilter(tab, interruptedStage);
+        // Dùng ngày và giờ của phòng khám để lấy hàng chờ hôm nay và kiểm tra ca trực.
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, CLINIC_ZONE);
         LocalTime localTime = LocalTime.ofInstant(now, CLINIC_ZONE);
+        // Xác thực tài khoản bác sĩ và tìm phòng khám đang hoạt động mà bác sĩ được phân công.
         StaffAccount doctor = staffAccountRepository.findById(principal.accountId())
                 .filter(account -> account.getRole() == Role.DOCTOR && account.canAuthenticate())
                 .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED));
@@ -429,15 +442,21 @@ public class VisitServiceImpl implements VisitService {
                 .filter(candidate -> candidate.getStatus() == ActivationStatus.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.ROOM_ASSIGNMENT_REQUIRED));
 
+        // Lấy các lượt khám trong ngày của phòng theo những trạng thái thuộc hàng chờ bác sĩ.
         List<Visit> visits = visitRepository.findAllByRoomIdAndQueueDateAndStatusIn(
                 room.getId(), today, DOCTOR_QUEUE_STATUSES);
+        // Tải thông tin bệnh nhân theo lô để ghép tên, mã và các thông tin hiển thị vào từng dòng.
         Map<UUID, Patient> patientsById = patientRepository.findAllById(
                         visits.stream().map(Visit::getPatientId).collect(Collectors.toSet()))
                 .stream().collect(Collectors.toMap(Patient::getId, patient -> patient));
+
+        // Lấy dữ liệu chuyển phòng để hiển thị và thời điểm thu phí khám để sắp hàng chờ lượt dịch vụ.
         Map<UUID, VisitTransfer> latestTransfers = latestTransfers(visits, room.getId());
         Map<UUID, Instant> paymentTimes = examinationPaymentTimes(visits);
         Map<UUID, String> sourceRoomNames = sourceRoomNames(latestTransfers.values());
 
+        // Chuyển mỗi lượt khám thành một dòng trả về, rồi sắp xếp toàn bộ hàng chờ theo nghiệp vụ.
+        // Với lượt chờ khám, ưu tiên ca ưu tiên trước, sau đó xét thời điểm vào hàng và số thứ tự.
         List<DoctorQueueItemResponse> allItems = visits.stream()
                 .map(visit -> toDoctorQueueItem(
                         visit,
@@ -448,6 +467,8 @@ public class VisitServiceImpl implements VisitService {
                 .sorted((left, right) -> compareDoctorQueueItems(left, right, paymentTimes))
                 .toList();
 
+        // Lọc theo tab, mức ưu tiên, đối tượng khám, giai đoạn bỏ qua và từ khóa trước khi phân trang.
+        // Từ khóa được bỏ khoảng trắng hai đầu và chuyển về chữ thường để so khớp.
         String normalizedKeyword = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
         List<DoctorQueueItemResponse> filtered = allItems.stream()
                 .filter(item -> matchesTab(item, tab))
@@ -456,6 +477,8 @@ public class VisitServiceImpl implements VisitService {
                 .filter(item -> interruptedStage == null || item.status() == interruptedStage)
                 .filter(item -> matchesKeyword(item, normalizedKeyword))
                 .toList();
+
+        // API đếm trang từ 0. Cắt dữ liệu của trang hiện tại và tính tổng trang trên danh sách đã lọc.
         int fromIndex = (int) Math.min((long) page * size, filtered.size());
         int toIndex = Math.min(fromIndex + size, filtered.size());
         int totalPages = filtered.isEmpty() ? 0 : (int) Math.ceil((double) filtered.size() / size);
@@ -463,6 +486,8 @@ public class VisitServiceImpl implements VisitService {
                 filtered.subList(fromIndex, toIndex),
                 new PageResponse.PageMetadata(page, size, filtered.size(), totalPages));
 
+        // Trả thông tin phòng, bác sĩ, ca trực, thời điểm cập nhật và dữ liệu trang hiện tại.
+        // Các bộ đếm và ID lượt chờ khám đứng đầu lấy từ allItems trước khi áp dụng bộ lọc giao diện.
         return new DoctorQueueResponse(
                 room.getId(), room.getRoomCode(), room.getRoomName(),
                 staffDisplayName(doctor.getAcademicTitle(), doctor.getFullName()),
@@ -956,6 +981,7 @@ public class VisitServiceImpl implements VisitService {
     /**
      * BR-15: an insurance visit joins the waiting list at once and its fee stays pending until after the
      * conclusion; a self-paid visit waits for the cashier unless the patient pays nothing.
+     * chuyển trạng thái thành waiting cho bhyt
      */
     private static VisitStatus initialStatusFor(VisitDoituongbnLoai visitType, FeeCalculation fee) {
         if (visitType == VisitDoituongbnLoai.BHYT || fee.patientAmount().signum() == 0) {

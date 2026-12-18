@@ -60,6 +60,8 @@ public enum ErrorCode {
             "Cannot deactivate a room that has a doctor on duty today.", HttpStatus.CONFLICT),
     STAFF_HAS_DUTY_SCHEDULES("STAFF_HAS_DUTY_SCHEDULES",
             "The staff member already has duty shifts, so their room cannot be changed.", HttpStatus.CONFLICT),
+    DUTY_WEEK_OCCUPIED("DUTY_WEEK_OCCUPIED", "Tuần này đã có lịch trực.", HttpStatus.CONFLICT),
+    DUTY_COPY_SOURCE_INVALID("DUTY_COPY_SOURCE_INVALID", "Ca trực nguồn không hợp lệ.", HttpStatus.CONFLICT),
     ROOM_HAS_FUTURE_SHIFTS("ROOM_HAS_FUTURE_SHIFTS",
             "Cannot deactivate a room that still has staff scheduled on future dates.", HttpStatus.CONFLICT),
     LAST_ACTIVE_EXAMINATION_ROOM("LAST_ACTIVE_EXAMINATION_ROOM",

@@ -1,3 +1,4 @@
+// trang kê đơn thuốc
 import { useId } from 'react';
 import { History, LoaderCircle, Lock, Pill, Save, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';

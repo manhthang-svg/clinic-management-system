@@ -133,13 +133,6 @@ export const technicianApi = {
     });
   },
 
-  /** UC-66 AF-02: back to the waiting list at its original place, with a reason. */
-  async returnToWaiting(detailId, reason) {
-    return apiClient.request(`/technician/queue/${detailId}/return-to-waiting`, {
-      method: 'POST',
-      body: { reason },
-    });
-  },
 };
 
 export default technicianApi;
