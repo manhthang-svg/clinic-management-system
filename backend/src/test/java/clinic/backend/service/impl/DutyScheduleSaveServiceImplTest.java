@@ -18,6 +18,7 @@ import clinic.backend.entity.DutySchedule;
 import clinic.backend.entity.Room;
 import clinic.backend.entity.StaffAccount;
 import clinic.backend.enums.DutyShift;
+import clinic.backend.exceptions.AppException;
 import clinic.backend.enums.Role;
 import clinic.backend.enums.RoomType;
 import clinic.backend.repository.DutyScheduleRepository;
@@ -275,30 +276,65 @@ class DutyScheduleSaveServiceImplTest {
                 request(null, TODAY, DutyShift.MORNING, doctor.getId(), examinationRoom.getId()), ADMIN_ID));
     }
 
-    @Test
-    void copiesWeekSkippingPastShiftsWrongRoomsAndDuplicates() {
-        LocalDate sunday = TODAY.plusDays(6);
-        when(dutyScheduleRepository.findByWorkDateBetweenOrderByWorkDateAscShiftAsc(TODAY, sunday))
-                .thenReturn(List.of());
-        WeeklyBatchScheduleRequest batch = new WeeklyBatchScheduleRequest(TODAY.minusDays(7), sunday, List.of(
-                request(null, TODAY.minusDays(1), DutyShift.MORNING, doctor.getId(), examinationRoom.getId()),
-                request(null, TOMORROW, DutyShift.MORNING, doctor.getId(), examinationRoom.getId()),
-                request(null, TOMORROW, DutyShift.MORNING, technician.getId(), examinationRoom.getId()),
-                request(null, TOMORROW, DutyShift.MORNING, doctor.getId(), examinationRoom.getId())));
+    private WeeklyBatchScheduleRequest nextWeek() {
+        return new WeeklyBatchScheduleRequest(TODAY.plusWeeks(1), TODAY.plusDays(13));
+    }
 
-        service.batchSaveWeeklySchedule(batch, ADMIN_ID);
+    private DutySchedule sourceShift() {
+        DutySchedule shift = new DutySchedule(UUID.randomUUID(), NOW, TOMORROW, DutyShift.MORNING,
+                doctor.getId(), examinationRoom.getId(), "Ghi chú", ADMIN_ID);
+        when(dutyScheduleRepository.findByWorkDateBetweenOrderByWorkDateAscShiftAsc(TODAY, TODAY.plusDays(6)))
+                .thenReturn(List.of(shift));
+        return shift;
+    }
+
+    @Test
+    void copiesOnlyEligibleSourceShiftsToTheSameWeekdays() {
+        DutySchedule shift = sourceShift();
+        when(dutyScheduleRepository.findEligibleCopySourceIds(TODAY, TODAY.plusDays(6)))
+                .thenReturn(Set.of(shift.getId()));
+        service.batchSaveWeeklySchedule(nextWeek(), ADMIN_ID);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<DutySchedule>> saved = ArgumentCaptor.forClass(List.class);
         verify(dutyScheduleRepository).saveAllAndFlush(saved.capture());
-        assertThat(saved.getValue()).singleElement()
-                .satisfies(schedule -> assertThat(schedule.getWorkDate()).isEqualTo(TOMORROW));
+        assertThat(saved.getValue()).singleElement().satisfies(copy -> {
+            assertThat(copy.getWorkDate()).isEqualTo(TOMORROW.plusWeeks(1));
+            assertThat(copy.getShift()).isEqualTo(shift.getShift());
+            assertThat(copy.getStaffAccountId()).isEqualTo(doctor.getId());
+            assertThat(copy.getRoomId()).isEqualTo(examinationRoom.getId());
+            assertThat(copy.getNotes()).isEqualTo("Ghi chú");
+        });
     }
 
     @Test
-    void rejectsCopyIntoAWeekThatIsOver() {
-        assertBadRequest(() -> service.batchSaveWeeklySchedule(new WeeklyBatchScheduleRequest(
-                TODAY.minusDays(14), TODAY.minusDays(8), List.of()), ADMIN_ID));
+    void rejectsOccupiedWeekWithoutWriting() {
+        var target = nextWeek();
+        when(dutyScheduleRepository.existsByWorkDateBetween(target.getStartDate(), target.getEndDate())).thenReturn(true);
+        assertThatThrownBy(() -> service.batchSaveWeeklySchedule(target, ADMIN_ID))
+                .isInstanceOf(AppException.class).hasMessageContaining("đã có lịch trực");
+        verify(dutyScheduleRepository, never()).saveAllAndFlush(any());
+        verify(dutyScheduleRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    void rejectsInvalidSourceWithoutWriting() {
+        sourceShift();
+        assertThatThrownBy(() -> service.batchSaveWeeklySchedule(nextWeek(), ADMIN_ID))
+                .isInstanceOf(AppException.class).hasMessageContaining("Phòng khám Nội 1");
+        verify(dutyScheduleRepository, never()).saveAllAndFlush(any());
+    }
+
+    @Test
+    void rejectsEmptySourceAndPastOrCurrentTargets() {
+        assertThatThrownBy(() -> service.batchSaveWeeklySchedule(nextWeek(), ADMIN_ID))
+                .isInstanceOf(AppException.class).hasMessageContaining("chưa có ca");
+        for (LocalDate start : List.of(TODAY.minusWeeks(1), TODAY, TOMORROW)) {
+            assertThatThrownBy(() -> service.batchSaveWeeklySchedule(
+                    new WeeklyBatchScheduleRequest(start, start.plusDays(6)), ADMIN_ID))
+                    .isInstanceOf(AppException.class).hasMessageContaining("tuần tương lai");
+        }
+        verify(dutyScheduleRepository, never()).saveAllAndFlush(any());
     }
 
     private static void assertBadRequest(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

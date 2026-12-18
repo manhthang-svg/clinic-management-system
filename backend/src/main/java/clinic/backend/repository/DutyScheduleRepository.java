@@ -3,16 +3,38 @@ package clinic.backend.repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import clinic.backend.entity.DutySchedule;
 import clinic.backend.enums.DutyShift;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 // UC-85 -> UC-89: truy van ca truc (BR-55)
 @Repository
 public interface DutyScheduleRepository extends JpaRepository<DutySchedule, UUID> {
+
+    // Serialize the empty-week check with concurrent roster writes.
+    @Modifying
+    @Query(value = "lock table duty_schedules in share row exclusive mode", nativeQuery = true)
+    void lockForWeeklyCopy();
+
+    boolean existsByWorkDateBetween(LocalDate startDate, LocalDate endDate);
+
+    @Query("""
+            select s.id from DutySchedule s, StaffRoomAssignment a, StaffAccount staff, Room r
+            where s.workDate between :start and :end
+              and a.staffAccountId = s.staffAccountId and a.roomId = s.roomId and a.removedAt is null
+              and staff.id = s.staffAccountId and staff.status = clinic.backend.enums.AccountStatus.ACTIVE
+              and r.id = s.roomId and r.status = clinic.backend.enums.ActivationStatus.ACTIVE
+              and ((staff.role = clinic.backend.enums.Role.DOCTOR and r.type = clinic.backend.enums.RoomType.EXAMINATION)
+                or (staff.role = clinic.backend.enums.Role.TECHNICIAN and r.type = clinic.backend.enums.RoomType.PARACLINICAL))
+            """)
+    Set<UUID> findEligibleCopySourceIds(@Param("start") LocalDate start, @Param("end") LocalDate end);
 
     // UC-12, UC-16, UC-63, UC-64, UC-85, UC-86: lay ca truc theo ngay (BR-55)
     // lich theo tuan

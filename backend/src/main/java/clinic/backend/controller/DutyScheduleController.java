@@ -114,7 +114,7 @@ public class DutyScheduleController {
     }
 
     // UC-86 (AF-01): sao chep lich tuan truoc (BR-55, BR-56)
-    @Operation(summary = "Lưu / Cập nhật toàn bộ lịch trực của tuần (batch)")
+    @Operation(summary = "Sao chép tuần liền trước vào một tuần tương lai còn trống")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/weekly")
     public ApiResponse<WeeklyScheduleResponse> batchSaveWeeklySchedule(

@@ -35,6 +35,7 @@ export function ScheduleManagementPage({
   onHome,
 }) {
   const {
+    copyDisabledReason,
     copyConfirmOpen,
     copying,
     days,
@@ -90,7 +91,7 @@ export function ScheduleManagementPage({
       {/* Page Header (Chuẩn Image 2: Tiêu đề bên trái, Điều hướng tuần & Sao chép bên phải) */}
       <ScheduleHeader
         copying={copying}
-        endDateStr={endDateStr}
+        copyDisabledReason={copyDisabledReason}
         handleCurrentWeek={handleCurrentWeek}
         handleNextWeek={handleNextWeek}
         handlePrevWeek={handlePrevWeek}
@@ -98,7 +99,6 @@ export function ScheduleManagementPage({
         isAdmin={isAdmin}
         setShiftConfigModalOpen={setShiftConfigModalOpen}
         shiftConfig={shiftConfig}
-        todayStr={todayStr}
       />
 
       {/* Card Bộ Lọc Ca làm việc */}
@@ -230,7 +230,7 @@ export function ScheduleManagementPage({
         <ConfirmModal
           isOpen={copyConfirmOpen}
           title="Sao chép lịch trực tuần trước"
-          description={`Hệ thống sẽ sao chép toàn bộ phân công ca trực từ tuần trước (${prevWeekDisplayStr}) sang tuần này (${days[0].displayDate} - ${days[6].displayDate}/${days[6].date.getFullYear()}).\n\nLưu ý: Các ca trực đã phân công trước đó trong tuần này (từ hôm nay trở đi) sẽ bị thay thế hoàn toàn. Các ca trực thuộc ngày đã qua trong quá khứ hoặc ca đang có bệnh nhân khám hôm nay sẽ được giữ nguyên không thay đổi.`}
+          description={`Tạo lịch cho tuần ${days[0].displayDate} - ${days[6].displayDate} từ các ca của tuần ${prevWeekDisplayStr}. Sau khi sao chép, bạn có thể điều chỉnh từng ca.`}
           confirmText="Sao chép ngay"
           cancelText="Hủy"
           variant="mint"
