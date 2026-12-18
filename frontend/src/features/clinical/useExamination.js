@@ -152,11 +152,12 @@ export function validateExamination(form, mode, pendingIcdQuery = '') {
         const [, , min, max] = VITAL_RULES[key];
         if (!Number.isFinite(value) || value < min || value > max) errors[key] = MSG.vitalOutOfRange(VITAL_RULES[key]);
     });
+    // BR-98: huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu.
     if (!errors.systolic && !errors.diastolic && entered.includes('systolic') && entered.includes('diastolic')
         && Number(form.diastolic) >= Number(form.systolic)) {
         errors.diastolic = MSG.DIASTOLIC_NOT_BELOW_SYSTOLIC;
     }
-
+    // check lenght phần note và phần ghi chú    
     ORGAN_FIELDS.forEach(([key, label]) => {
         const hasNotes = form[notesKey(key)].trim() !== '';
         checkLength(errors, key, form[key], `Kết quả khám ${label.toLocaleLowerCase('vi')}`, 2, 2000, hasNotes);

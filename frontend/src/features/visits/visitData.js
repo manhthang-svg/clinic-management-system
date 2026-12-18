@@ -107,14 +107,18 @@ function ageRange(dateOfBirth, today) {
 
 /**
  * The priority reasons the Receptionist can pick for this patient: "Trẻ em dưới 06 tuổi" only under 6, "Phụ nữ có
- * thai" only for a female patient, "Người từ đủ 75 tuổi trở lên" only from 75. A reason stays shown when the date of
- * birth is missing or too coarse to rule it out. The backend still checks the request.
+ * thai" only for a female patient from 10, "Người có công với cách mạng" only from 6, "Người từ đủ 75 tuổi trở lên"
+ * only from 75. A reason stays shown when the date of birth is missing or too coarse to rule it out.
+ * Chỉ frontend lọc các lựa chọn này; backend chưa đối chiếu lý do ưu tiên với tuổi và giới tính.
  */
 export function priorityReasonOptions(patient, today) {
   const age = ageRange(patient?.ngaysinh, today);
   return PRIORITY_REASON_OPTIONS.filter(([value]) => {
     if (value === 'CHILD_UNDER_6') return !age || age.min < 6;
-    if (value === 'PREGNANT') return Number(patient?.gioitinh) === 2;
+    // ASSUMPTION (team, 17/12/2026): mốc 10 tuổi do nhóm chọn, chưa có văn bản quy định tuổi tối thiểu.
+    if (value === 'PREGNANT') return Number(patient?.gioitinh) === 2 && (!age || age.max >= 10);
+    // Trẻ dưới 6 tuổi đã có lý do "Trẻ em dưới 06 tuổi".
+    if (value === 'MERITORIOUS') return !age || age.max >= 6;
     if (value === 'AGED_75_PLUS') return !age || age.max >= 75;
     return true;
   });

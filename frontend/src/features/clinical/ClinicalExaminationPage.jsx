@@ -94,39 +94,39 @@ const SERVICES_MAX_AGE_MS = 60_000;
 /** UC-47 Khám lâm sàng. */
 export default function ClinicalExaminationPage() {
     const {
-      activeSection,
-      addDiagnosis,
-      bmi,
-      changeIcdQuery,
-      clinicalData,
-      closure,
-      fieldErrors,
-      form,
-      goToWaitingList,
-      icdOptions,
-      icdQuery,
-      loadError,
-      loading,
-      navigate,
-      openTransfer,
-      pageError,
-      pendingLeave,
-      queueInfo,
-      returnToWaitingList,
-      save,
-      saveDraft,
-      saving,
-      servicesRequest,
-      set,
-      setActiveSection,
-      setClosure,
-      setPendingLeave,
-      setReloadKey,
-      setServicesRequest,
-      statusLabel,
-      visit,
-      visitId,
-      visitTypeLabel,
+        activeSection,
+        addDiagnosis,
+        bmi,
+        changeIcdQuery,
+        clinicalData,
+        closure,
+        fieldErrors,
+        form,
+        goToWaitingList,
+        icdOptions,
+        icdQuery,
+        loadError,
+        loading,
+        navigate,
+        openTransfer,
+        pageError,
+        pendingLeave,
+        queueInfo,
+        returnToWaitingList,
+        save,
+        saveDraft,
+        saving,
+        servicesRequest,
+        set,
+        setActiveSection,
+        setClosure,
+        setPendingLeave,
+        setReloadKey,
+        setServicesRequest,
+        statusLabel,
+        visit,
+        visitId,
+        visitTypeLabel,
     } = useClinicalExamination();
 
     // Lượt khám vừa lưu kết luận ở tab Kết luận (dữ liệu khám chưa tải lại nên chưa biết).
@@ -173,7 +173,7 @@ export default function ClinicalExaminationPage() {
     const orderable = (visit.status === 'IN_EXAMINATION' || waitingConclusion) && !conclusionSaved;
     // Tab chuyển phòng chỉ mở khi lượt khám còn chuyển được (ví dụ khi tải lại trang bằng link).
     // Khi không chỉ định mới được nữa, tab chỉ định hiện danh sách đã chỉ định.
-    let shownSection = activeSection;
+    let shownSection = activeSection;//showsection là tab hiện tại , active section là tab muốn mở
     if (activeSection === 'transfer' && !transferable) shownSection = 'clinical';
     if (activeSection === 'paraclinical' && !orderable) shownSection = 'orders';
     if ((activeSection === 'conclusion' || activeSection === 'prescription' || activeSection === 'follow-up') && !concludable) shownSection = 'clinical';
@@ -359,7 +359,7 @@ export default function ClinicalExaminationPage() {
                 <aside className="sticky top-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h2 className="flex items-center gap-2 text-sm font-bold"><CalendarDays className="h-4 w-4 text-teal-600" />Thông tin lượt khám</h2><dl className="mt-4 space-y-3 text-xs">{[['Mã lượt khám', visit.sovaovien], ['Ngày khám', formatDate(visit.thoigianvaovien)], ['Giờ đăng ký', formatTime(visit.thoigianvaovien)], ['Giờ bắt đầu khám', formatTime(visit.denkhambenhluc)], ['Số thứ tự', visit.queueNumber], ['Loại khám', visitTypeLabel], ['Phòng khám', queueInfo?.roomName], ['Bác sĩ khám', queueInfo?.doctorName]].map(([label, value]) => <div key={label} className="grid grid-cols-[88px_1fr] gap-2"><dt className="text-slate-400">{label}</dt><dd className="font-semibold text-slate-700">{value || '—'}</dd></div>)}</dl><div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />{statusLabel}</div></aside>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={returnToWaitingList} disabled={saving} className="min-h-11 rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-50">Quay lại danh sách</button>{!readOnly && <button type="button" onClick={saveDraft} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Save aria-hidden="true" className="h-4 w-4" />}{saving ? 'Đang lưu…' : 'Lưu'}</button>}</div>
+                <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={returnToWaitingList} disabled={saving} className="min-h-11 rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-50">Quay lại danh sách</button>{!readOnly && <button type="button" onClick={saveDraft} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Save aria-hidden="true" className="h-4 w-4" />}{saving ? 'Đang lưu…' : 'Lưu'}</button>}</div>
             </>}
 
             <ConfirmModal

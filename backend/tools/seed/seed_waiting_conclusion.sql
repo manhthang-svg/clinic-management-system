@@ -10,12 +10,15 @@
 --   IntelliJ Database console: open this file, pick the data source, Execute.
 --   Docker:  docker compose cp backend/tools/seed/seed_waiting_conclusion.sql postgres:/tmp/seed.sql
 --            docker compose exec postgres psql -U clinic -d clinic -v ON_ERROR_STOP=1 -f /tmp/seed.sql
--- Change v_doctor below for another Doctor. Running it again adds 10 more patients. Everything is one
+-- Set v_doctor_username below for a given Doctor; left NULL, the first active Doctor (by username) with an active
+-- examination room assigned is used. The NOTICE at the end names the Doctor and room. Running it again adds
+-- 10 more patients. Everything is one
 -- transaction: on any error nothing is written.
 
 DO $$
 DECLARE
-    v_doctor        uuid := '0192a000-0005-7000-8000-000000000001';
+    v_doctor_username text := 'bs.tranvanan';
+    v_doctor        uuid;
     v_room          uuid;
     v_room_name     text;
     v_registrar     uuid;
@@ -56,16 +59,17 @@ DECLARE
     v_done_at       timestamptz;
 BEGIN
     -- The Doctor and the examination room assigned to them.
-    IF NOT EXISTS (SELECT 1 FROM staff_accounts WHERE id = v_doctor AND role = 'DOCTOR' AND status = 'ACTIVE') THEN
-        RAISE EXCEPTION 'No active Doctor with id %', v_doctor;
-    END IF;
-    SELECT r.id, r.phongkham INTO v_room, v_room_name
-    FROM staff_room_assignments a
-    JOIN rooms r ON r.id = a.room_id
-    WHERE a.staff_account_id = v_doctor AND a.removed_at IS NULL
-      AND r.type = 'EXAMINATION' AND r.status = 'ACTIVE';
-    IF v_room IS NULL THEN
-        RAISE EXCEPTION 'Doctor % has no active examination room assigned', v_doctor;
+    SELECT d.id, r.id, r.phongkham INTO v_doctor, v_room, v_room_name
+    FROM staff_accounts d
+    JOIN staff_room_assignments a ON a.staff_account_id = d.id AND a.removed_at IS NULL
+    JOIN rooms r ON r.id = a.room_id AND r.type = 'EXAMINATION' AND r.status = 'ACTIVE'
+    WHERE d.role = 'DOCTOR' AND d.status = 'ACTIVE'
+      AND (v_doctor_username IS NULL OR d.username = lower(v_doctor_username))
+    ORDER BY d.username
+    LIMIT 1;
+    IF v_doctor IS NULL THEN
+        RAISE EXCEPTION 'No active Doctor % with an active examination room assigned',
+            COALESCE('"' || v_doctor_username || '"', '(any)');
     END IF;
 
     -- Who registered the visits and who performed the services: any active Receptionist / Technician,
@@ -261,6 +265,6 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    RAISE NOTICE 'Seeded 10 patients waiting for the conclusion in room % (%), queue date %',
-        v_room_name, v_room, v_today;
+    RAISE NOTICE 'Seeded 10 patients waiting for the conclusion: Doctor %, room % (%), queue date %',
+        v_doctor, v_room_name, v_room, v_today;
 END $$;

@@ -134,6 +134,7 @@ public class Conclusion extends VersionedEntity {
     }
 
     // UC-56 buoc 7: ghep ma chinh;ma phu (BR-106)
+    //ghep cac ma lai ngan cach nhau boi dau ";"
     /** CV 365 III.14 from III.19 and the secondary codes (12 codes at most, so it fits the 255 characters). */
     private void refreshDiagnosisCodes() {
         if (maicd == null) {

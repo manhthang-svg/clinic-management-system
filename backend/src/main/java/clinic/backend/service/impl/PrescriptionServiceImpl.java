@@ -290,8 +290,9 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     // UC-59 buoc 6: thuoc hop le, khong trung (BR-33, BR-107, MSG89, MSG103)
     /** BR-33, BR-52: every medicine is an active ordinary medicine of the catalog, and appears once. */
     private Map<UUID, MedicineCatalog> prescribableMedicines(List<SavePrescriptionRequest.Line> lines) {
-        Set<UUID> requested = new HashSet<>();
-        for (int index = 0; index < lines.size(); index++) {
+        // Bước 1: dòng nào cũng phải có thuốc, và mỗi thuốc chỉ xuất hiện 1 lần trong đơn.
+        Set<UUID> requested = new HashSet<>(); // các id thuốc đã gặp
+        for (int index = 0; index < lines.size(); index++) { // dùng index để báo lỗi đúng dòng cho FE
             UUID id = lines.get(index).medicineId();
             if (id == null) {
                 throw invalid("medicine", index, "REQUIRED");
@@ -302,8 +303,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
         Map<UUID, MedicineCatalog> found = medicineRepository.findAllById(requested).stream()
                 .collect(Collectors.toMap(MedicineCatalog::getId, Function.identity()));
+        // đối chiếu lại với danh mục lúc lưu, vì từ lúc bác sĩ chọn thuốc đến lúc bấm Lưu, admin có thể đã
+        // ngừng thuốc hoặc chuyển nó sang nhóm kiểm soát đặc biệt.
         for (int index = 0; index < lines.size(); index++) {
-            MedicineCatalog medicine = found.get(lines.get(index).medicineId());
+            MedicineCatalog medicine = found.get(lines.get(index).medicineId()); // null: không còn trong DB
             // EF-03: MSG40 for a medicine that is gone or Inactive, MSG106 for one moved out of the ordinary group.
             String reason = medicine == null || medicine.getStatus() != ActivationStatus.ACTIVE ? "INACTIVE"
                     : medicine.getNhomKiemSoat() != MedicineControlGroup.THUONG ? "NOT_ORDINARY" : null;
@@ -311,49 +314,56 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 Map<String, String> details = new LinkedHashMap<>();
                 details.put("line", String.valueOf(index));
                 details.put("reason", reason);
-                if (medicine != null) details.put("medicineName", medicine.getTenthuocvattu());
+                if (medicine != null) details.put("medicineName", medicine.getTenthuocvattu()); // để FE nêu tên thuốc
                 throw new AppException(ErrorCode.PRESCRIPTION_MEDICINE_UNAVAILABLE, details);
             }
         }
-        return found;
+        return found; // validLine dùng Map này để kiểm tra tiếp từng dòng và lấy thông tin thuốc lưu vào đơn
     }
 
     // UC-59 buoc 6 (EF-03): kiem tra 1 dong thuoc, tinh so luong (BR-107, MSG106)
     private static ValidLine validLine(
             SavePrescriptionRequest.Line line, int index, Map<UUID, MedicineCatalog> medicines,
             boolean longTermAllowed) {
+        // Liều mỗi lần: bắt buộc, tối đa 50 ký tự.
         String dose = requiredText(line.dosePerTime(), "dosePerTime", index, DOSE_MAX);
+        // Đơn vị lấy từ danh mục, không tin đơn vị FE gửi lên. Viên/Gói/Ống thì liều phải là số dương (1; 0,5; 1/2);
         boolean counted = countedUnit(medicines.get(line.medicineId()).getDonvitinh());
-        // Don vi Viên/Gói/Ống: lieu moi lan chi la so (khong kem don vi): so nguyen, so thap phan toi da 2 chu so
-        // ("0,5", "1.5") hoac phan so ("1/2"); giong FE doseValue. Don vi khac (Tuýp, Lọ...): lieu la chu tu do.
         BigDecimal dosePerTime = counted ? doseValue(dose) : null;
         if (counted && dosePerTime == null) throw invalid("dosePerTime", index, "INVALID");
+        // Số lần mỗi ngày: bắt buộc, 1-24.
         Short times = line.timesPerDay();
         if (times == null) throw invalid("timesPerDay", index, "REQUIRED");
         if (times < 1 || times > MAX_TIMES_PER_DAY) throw invalid("timesPerDay", index, "RANGE");
+        // Số ngày dùng: bắt buộc, 1-90 (trần tuyệt đối; mốc 30 ngày xét ở dưới).
         Short days = line.days();
         if (days == null) throw invalid("days", index, "REQUIRED");
         if (days < 1 || days > MAX_DAYS) throw invalid("days", index, "RANGE");
-        // BR-59-04: a whole number of the dispensing unit from 1 to 9,999, as the doctor sends it. Viên/Gói/Ống: the
-        // screen fills it from the dose, times a day and days, rounded UP (0,5 x 1 x 3 = 1,5 -> 2), and the doctor may
-        // change it; worked out here the same way when none is sent. Other units (Tuýp, Lọ, Chai...): the dose is not in
-        // the dispensing unit, so the doctor must enter it.
+        // Số lượng: FE không gửi mà đơn vị đếm được thì tự tính = liều x lần/ngày x số ngày, làm tròn lên
+        // (0,5 x 3 x 5 = 7,5 -> 8). Ép sang long trước khi nhân cho chắc không tràn số.
         BigDecimal quantity = line.quantity();
         if (quantity == null && counted) {
             quantity = dosePerTime.multiply(BigDecimal.valueOf((long) times * days))
                     .setScale(0, java.math.RoundingMode.CEILING);
         }
+        // Đơn vị không đếm được thì không tính được, bác sĩ phải nhập.
         if (quantity == null) throw invalid("quantity", index, "REQUIRED");
+        // Phải là số nguyên: bỏ số 0 thừa (5.00 -> 5) rồi xem còn phần lẻ không (5.5 -> lỗi).
         if (quantity.stripTrailingZeros().scale() > 0) throw invalid("quantity", index, "RANGE");
+        // BigDecimal không so sánh bằng < > được nên dùng compareTo: 1 <= số lượng <= 9999.
         if (quantity.compareTo(BigDecimal.ONE) < 0 || quantity.compareTo(MAX_QUANTITY) > 0) {
             throw invalid("quantity", index, "RANGE");
         }
+        // Trên 30 ngày chỉ được khi có chẩn đoán (chính hoặc kèm theo) thuộc danh mục bệnh kê đơn dài ngày.
+        // Mã lỗi riêng để FE hiện MSG114.
         if (days > MAX_DAYS_WITHOUT_LONG_TERM_DISEASE && !longTermAllowed) {
             throw new AppException(ErrorCode.PRESCRIPTION_LONG_TERM_NOT_ALLOWED, Map.of("line", String.valueOf(index)));
         }
         String usage = requiredText(line.usage(), "usage", index, USAGE_MAX);
         // BR-107: cach dung 2-255 ky tu
         if (usage.length() < USAGE_MIN) throw invalid("usage", index, "TOO_SHORT");
+        // Kèm thông tin thuốc trong danh mục để lưu tên, hoạt chất, đơn vị vào đơn. UNNECESSARY: 5.00 -> 5, chắc chắn
+        // không phải làm tròn vì số lượng đã được kiểm tra là số nguyên ở trên.
         return new ValidLine(medicines.get(line.medicineId()), quantity.setScale(0, java.math.RoundingMode.UNNECESSARY),
                 dose, times, days, usage, normalize(line.note()));
     }
@@ -630,7 +640,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         return normalized;
     }
 
-    // UC-59 buoc 6: luu y, loi dan toi da 2.000 ky tu (BR-107)
     private static String optionalText(String value, String field, int max) {
         String normalized = normalize(value);
         if (normalized != null && normalized.length() > max) throw invalid(field, null, "TOO_LONG");

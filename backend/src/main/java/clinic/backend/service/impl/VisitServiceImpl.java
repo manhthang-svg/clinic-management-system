@@ -1025,7 +1025,6 @@ public class VisitServiceImpl implements VisitService {
                 waitingPayment, waiting, inExamination, waitingParaclinical, waitingConclusion, skipped);
     }
 
-    // UC-40 buoc 14, UC-44, UC-46: luot kham tra ve man hinh
     private VisitResponse toResponse(Visit visit) {
         Patient patient = patientRepository.findById(visit.getPatientId()).orElse(null);
         Room room = roomRepository.findById(visit.getRoomId()).orElse(null);

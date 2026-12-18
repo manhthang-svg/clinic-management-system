@@ -125,7 +125,9 @@ export function useVisitRegister({ patientApi, visitApi }) {
   const shownErrors = touched ? errors : {};
   const intakeType = form.followUpAppointmentId ? 'FOLLOW_UP' : 'EXAMINATION';
 
-  const update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
+  const 
+  
+  update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
 
   const changeVisitType = (visitType) => {
     update({ visitType });
