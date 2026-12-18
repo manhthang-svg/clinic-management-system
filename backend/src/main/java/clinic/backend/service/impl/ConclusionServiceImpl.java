@@ -80,7 +80,7 @@ public class ConclusionServiceImpl implements ConclusionService {
     private static final Set<PrescriptionLienthongStatus> DIAGNOSES_LOCKED =
             Set.of(PrescriptionLienthongStatus.ACCEPTED);
 
-    // ASSUMPTION (BR-106 not in docs/): at most 12 secondary diagnoses. The texts have no length limit (TEXT).
+    //  (BR-106 not in docs/): at most 12 secondary diagnoses. The texts have no length limit (TEXT).
     static final int SECONDARY_MAX = 12;
 
     private final ConcludingVisitGuard guard;
@@ -111,13 +111,10 @@ public class ConclusionServiceImpl implements ConclusionService {
     @Override
     @Transactional
     public ConclusionResponse save(StaffPrincipal principal, UUID visitId, SaveConclusionRequest request) {
-        // Kiểm tra quyền của bác sĩ trên lượt khám và lấy bệnh án đang mở cùng thông tin bệnh nhân.
         Context context = guard.require(principal, visitId);
         Instant now = clock.instant();
-        // Tìm kết luận theo ID bệnh án để biết cần tạo mới hay cập nhật.
         Conclusion conclusion = conclusionRepository.findByMedicalRecordId(context.record().getId())
                 .orElse(null);
-        // Nếu client gửi version cũ, báo xung đột để tránh ghi đè dữ liệu đã được sửa.
         if (conclusion != null && request.version() != null && !request.version().equals(conclusion.getVersion())) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         }
@@ -145,19 +142,21 @@ public class ConclusionServiceImpl implements ConclusionService {
         if (conclusion == null) {
             conclusion = new Conclusion(ids.next(), now, context.record().getId());
         }
-        // Ghi nội dung kết luận, mã chính, bác sĩ thực hiện và thời điểm lưu.
         conclusion.record(principal.accountId(), diagnosis, main.getMaicd(), main.getTenicd(), treatmentPlan,
                 result, advice, summary, note, now);
-        // Xóa các dòng mã bệnh kèm cũ và flush trước để mã được giữ lại không vướng ràng buộc duy nhất.
         conclusion.replaceSecondaryDiagnoses(List.of());
         conclusion = conclusionRepository.saveAndFlush(conclusion);
         // Tạo lại danh sách mã bệnh kèm theo đúng thứ tự được gửi lên, bắt đầu từ 1.
         Conclusion owner = conclusion;
-        conclusion.replaceSecondaryDiagnoses(java.util.stream.IntStream.range(0, secondary.size())
-                .mapToObj(index -> new ConclusionSecondaryDiagnosis(
-                        ids.next(), now, owner, secondary.get(index).getMaicd(), secondary.get(index).getTenicd(),
-                        (short) (index + 1)))
-                .toList());
+        conclusion.replaceSecondaryDiagnoses(java.util.stream.IntStream.range(0, secondary.size()) // sinh các số 0, 1, ..., size-1
+                .mapToObj(index -> new ConclusionSecondaryDiagnosis( // với mỗi số, tạo 1 dòng mã phụ
+                        ids.next(),                        // id mới (UUID v7)
+                        now,                               // created_at
+                        owner,                             // thuộc kết luận nào
+                        secondary.get(index).getMaicd(),   // mã,
+                        secondary.get(index).getTenicd(),  // tên bệnh tại thời điểm lưu
+                        (short) (index + 1)))              // thu_tu: bắt đầu từ 1
+                .toList());                                // gom thành List
         // Lưu kết luận cùng danh sách mã bệnh kèm mới, rồi ghi nhật ký tạo hoặc cập nhật.
         Conclusion saved = conclusionRepository.saveAndFlush(conclusion);
         auditLogService.recordEntityChange(

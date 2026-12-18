@@ -157,7 +157,7 @@ export function validateExamination(form, mode, pendingIcdQuery = '') {
         const [, , min, max] = VITAL_RULES[key];
         if (!Number.isFinite(value) || value < min || value > max) errors[key] = MSG.vitalOutOfRange(VITAL_RULES[key]);
     });
-    // Khi cả hai giá trị huyết áp hợp lệ, kiểm tra tâm trương phải nhỏ hơn tâm thu.
+    // BR-98: khi cả hai giá trị huyết áp hợp lệ, kiểm tra tâm trương phải nhỏ hơn tâm thu.
     if (!errors.systolic && !errors.diastolic && entered.includes('systolic') && entered.includes('diastolic')
         && Number(form.diastolic) >= Number(form.systolic)) {
         errors.diastolic = MSG.DIASTOLIC_NOT_BELOW_SYSTOLIC;
