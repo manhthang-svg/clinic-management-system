@@ -1,6 +1,6 @@
 import { CalendarDays, ShieldCheck, Eye, ChevronLeft, RotateCcw, ChevronRight, Copy, Clock } from 'lucide-react';
 
-export function ScheduleHeader({ copying, endDateStr, handleCurrentWeek, handleNextWeek, handlePrevWeek, handleRequestCopy, isAdmin, setShiftConfigModalOpen, shiftConfig, todayStr }) {
+export function ScheduleHeader({ copying, copyDisabledReason, handleCurrentWeek, handleNextWeek, handlePrevWeek, handleRequestCopy, isAdmin, setShiftConfigModalOpen, shiftConfig }) {
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-1">
       <div className="flex items-start gap-3">
@@ -37,6 +37,7 @@ export function ScheduleHeader({ copying, endDateStr, handleCurrentWeek, handleN
         <div className="flex items-center bg-white rounded-full p-1 border border-slate-200/90 shadow-2xs">
           <button
             type="button"
+            disabled={copying}
             onClick={handlePrevWeek}
             className="p-1.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all cursor-pointer"
             title="Tuần trước"
@@ -45,6 +46,7 @@ export function ScheduleHeader({ copying, endDateStr, handleCurrentWeek, handleN
           </button>
           <button
             type="button"
+            disabled={copying}
             onClick={handleCurrentWeek}
             className="px-3 py-1 rounded-full text-xs font-semibold text-slate-700 hover:text-teal-700 hover:bg-teal-50 transition-all flex items-center gap-1 cursor-pointer"
             title="Về tuần hiện tại"
@@ -54,6 +56,7 @@ export function ScheduleHeader({ copying, endDateStr, handleCurrentWeek, handleN
           </button>
           <button
             type="button"
+            disabled={copying}
             onClick={handleNextWeek}
             className="p-1.5 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all cursor-pointer"
             title="Tuần sau"
@@ -66,9 +69,9 @@ export function ScheduleHeader({ copying, endDateStr, handleCurrentWeek, handleN
           <button
             type="button"
             onClick={handleRequestCopy}
-            disabled={copying || endDateStr < todayStr}
+            disabled={copying || Boolean(copyDisabledReason)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-teal-300 bg-white hover:bg-teal-50 text-teal-700 text-xs font-semibold transition-all shadow-2xs hover:shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Sao chép toàn bộ phân công ca trực từ tuần trước sang tuần này"
+            title={copyDisabledReason || "Tạo lịch từ tuần liền trước"}
           >
             <Copy className="w-3.5 h-3.5 text-teal-600" />
             <span>{copying ? 'Đang sao chép...' : 'Sao chép tuần trước'}</span>

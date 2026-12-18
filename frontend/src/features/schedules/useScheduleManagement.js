@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { getVietnamTodayStr, isShiftPast } from '../../utils/vietnamTimeUtils';
 import { departmentApi } from '../departments/departmentApi';
 import { createAccountApi } from '../accounts/accountApi';
@@ -63,6 +63,8 @@ export function useScheduleManagement({ currentAdmin, currentUser, readOnly }) {
 
   // Schedules state
   const [scheduleItems, setScheduleItems] = useState([]);
+  const [loadedWeek, setLoadedWeek] = useState(null);
+  const latestFetch = useRef(0);
   const [loading, setLoading] = useState(true);
   const [metadataLoading, setMetadataLoading] = useState(true);
 
@@ -206,21 +208,26 @@ export function useScheduleManagement({ currentAdmin, currentUser, readOnly }) {
    *                sau khi thêm/sửa/xóa mà không làm giật lag hay chớp nháy giao diện.
    */
   const fetchSchedules = useCallback(async (isSilent = false) => {
+    const requestId = ++latestFetch.current;
     if (!isSilent) {
       setLoading(true);
     }
     try {
       const res = await dutyScheduleApi.getWeeklySchedule(startDateStr, endDateStr);
-      const items = res?.items || [];
-      setScheduleItems(items);
+      if (requestId !== latestFetch.current) return;
+      if (!Array.isArray(res?.items)) throw new Error('Dữ liệu lịch tuần không hợp lệ');
+      setLoadedWeek(startDateStr);
+      setScheduleItems(res.items);
       if (res?.shiftConfig) {
         setShiftConfig(res.shiftConfig);
       }
     } catch (e) {
+      if (requestId !== latestFetch.current) return;
+      setLoadedWeek(null);
       console.error('Failed to load duty schedules:', e);
       toast.error(describeApiError(e, 'Không thể tải lịch trực tuần này'));
     } finally {
-      setLoading(false);
+      if (requestId === latestFetch.current) setLoading(false);
     }
   }, [startDateStr, endDateStr]);
 
@@ -513,87 +520,33 @@ export function useScheduleManagement({ currentAdmin, currentUser, readOnly }) {
     return `${d1}/${m1} - ${d2}/${m2}`;
   }, [prevMondayDate, prevSundayDate]);
 
-  /**
-   * Mở modal xác nhận sao chép ca trực từ tuần trước sang tuần này.
-   * - Chặn thao tác nếu tuần hiện tại đang xem đã trôi qua hoàn toàn trong quá khứ.
-   */
+  let copyDisabledReason = '';
+  if (startDateStr <= todayStr) {
+    copyDisabledReason = 'Chỉ có thể sao chép vào tuần tương lai';
+  } else if (loading || loadedWeek !== startDateStr) {
+    copyDisabledReason = 'Cần tải lịch tuần này trước khi sao chép';
+  } else if (scheduleItems.length > 0) {
+    copyDisabledReason = 'Tuần này đã có lịch trực';
+  }
+
   const handleRequestCopy = () => {
-    if (!isAdmin) return;
-    if (endDateStr < todayStr) {
-      toast.error('Không thể sao chép lịch trực cho tuần đã qua trong quá khứ');
-      return;
-    }
-    setCopyConfirmOpen(true);
+    if (isAdmin && !copyDisabledReason && !copying) setCopyConfirmOpen(true);
   };
 
-  /**
-   * Thực thi sao chép toàn bộ phân công của tuần trước sang tuần hiện tại:
-   * 1. Tải danh sách ca trực của 7 ngày tuần trước qua `dutyScheduleApi.getWeeklySchedule`.
-   * 2. Tự động dịch chuyển ngày của từng ca trực: `itemDate + 7 ngày`.
-   * 3. Lọc bỏ các ca không hợp lệ:
-   *    - Ca rơi vào ngày/giờ đã qua trong tuần này (`isShiftPast`).
-   *    - Ca thuộc phòng khám đang tạm ngừng hoạt động (`INACTIVE`).
-   * 4. Gọi API `dutyScheduleApi.batchSaveWeeklySchedule` để lưu hàng loạt các ca trực mới.
-   * 5. Làm mới lại danh sách lịch trực hiển thị trên giao diện.
-   */
   const executeCopyPreviousWeek = async () => {
-    if (!isAdmin) return;
     setCopyConfirmOpen(false);
-
-    const prevStartStr = formatDateISO(prevMondayDate);
-    const prevEndStr = formatDateISO(prevSundayDate);
-
+    if (!isAdmin || copyDisabledReason || copying) return;
+    setCopying(true);
     try {
-      setCopying(true);
-      const prevRes = await dutyScheduleApi.getWeeklySchedule(prevStartStr, prevEndStr);
-      const prevItems = prevRes?.items || [];
-
-      if (prevItems.length === 0) {
-        toast.warning('Tuần trước không có ca trực nào để sao chép.');
-        return;
-      }
-
-      // Convert items to current week (+7 days)
-      const newItems = prevItems
-        .map(item => {
-          const itemDate = new Date(item.workDate);
-          itemDate.setDate(itemDate.getDate() + 7);
-          const targetDateStr = formatDateISO(itemDate);
-
-          return {
-            workDate: targetDateStr,
-            shift: item.shift,
-            staffAccountId: item.staffAccountId,
-            roomId: item.roomId,
-            notes: item.notes || '',
-          };
-        })
-        .filter(item => {
-          if (isShiftPast(item.workDate, item.shift, shiftConfig)) return false;
-          const targetRoom = roomList.find((r) => r.id === item.roomId);
-          const isTargetInactive =
-            targetRoom?.status === 'INACTIVE' ||
-            targetRoom?.status === 'inactive' ||
-            targetRoom?.isActive === false;
-          return !isTargetInactive;
-        });
-
-      if (newItems.length === 0) {
-        toast.warning('Tất cả các ngày tương ứng trong tuần này đều đã qua hoặc đã kết thúc, không thể sao chép.');
-        return;
-      }
-
-      await dutyScheduleApi.batchSaveWeeklySchedule({
-        startDate: startDateStr,
-        endDate: endDateStr,
-        items: newItems,
-      });
-
-      toast.success(`Đã sao chép thành công ${newItems.length} ca trực từ tuần trước sang tuần này`);
-      void fetchSchedules(true);
+      const result = await dutyScheduleApi.batchSaveWeeklySchedule({ startDate: startDateStr, endDate: endDateStr });
+      // A fetch started before the copy may still contain the empty week.
+      latestFetch.current += 1;
+      setLoading(false);
+      setScheduleItems(result.items);
+      toast.success(`Đã sao chép ${result.items.length} ca trực vào tuần đã chọn`);
     } catch (e) {
-      console.error('Lỗi sao chép lịch trực từ tuần trước:', e);
-      toast.error(describeApiError(e, 'Không thể sao chép lịch trực từ tuần trước'));
+      toast.error(describeApiError(e, 'Không thể sao chép lịch trực'));
+      void fetchSchedules(true);
     } finally {
       setCopying(false);
     }
@@ -623,6 +576,7 @@ export function useScheduleManagement({ currentAdmin, currentUser, readOnly }) {
   };
 
   return {
+    copyDisabledReason,
     copyConfirmOpen,
     copying,
     days,

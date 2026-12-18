@@ -1,9 +1,7 @@
 package clinic.backend.dto.request;
 
 import java.time.LocalDate;
-import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,8 +24,4 @@ public class WeeklyBatchScheduleRequest {
     // UC-86: ngay cuoi tuan
     @NotNull(message = "Ngày kết thúc tuần không được để trống")
     private LocalDate endDate;
-
-    // UC-86: cac ca truc (BR-55)
-    @Valid
-    private List<DutyScheduleSaveRequest> items;
 }

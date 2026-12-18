@@ -9,7 +9,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +29,8 @@ import clinic.backend.entity.StaffAccount;
 import clinic.backend.entity.Visit;
 import clinic.backend.enums.DutyShift;
 import clinic.backend.enums.ParaclinicalOrderDetailStatus;
+import clinic.backend.enums.ErrorCode;
+import clinic.backend.exceptions.AppException;
 import clinic.backend.enums.Role;
 import clinic.backend.enums.RoomType;
 import clinic.backend.enums.VisitStatus;
@@ -364,118 +365,42 @@ public class DutyScheduleServiceImpl implements DutyScheduleService {
         return toResponse(saved, staffMap, roomMap);
     }
 
-    // UC-86 (AF-01): sao chep lich tuan truoc (BR-55, BR-56)
-    /**
-     * Lưu hàng loạt lịch trực cho một tuần (thường dùng cho tính năng "Sao chép tuần trước").
-     *
-     * Quy trình xử lý:
-     * 1. Kiểm tra tuần đích không được nằm trọn trong quá khứ.
-     * 2. Xác định mốc xóa an toàn `deleteFrom`: Chỉ xóa các ngày từ hôm nay trở đi,
-     *    tuyệt đối không xóa các ca trực thuộc ngày đã qua trong quá khứ.
-     * 3. BR-113: Kiểm tra các ca trực ngày hôm nay xem có phòng nào đang có bệnh nhân chờ/khám không.
-     *    Nếu có -> từ chối sao chép để tránh ghi đè làm mất phiên trực đang làm việc.
-     * 4. Xóa các ca trực cũ từ mốc `deleteFrom` đến `endDate`.
-     * 5. Lọc và chuẩn hóa danh sách ca mới: Bỏ qua ca quá khứ, kiểm tra vai trò nhân viên - loại phòng,
-     *    kiểm tra không trùng phòng và không trùng người trong cùng buổi.
-     * 6. Lưu danh sách ca trực mới hàng loạt (`saveAll`) và trả về ma trận tuần mới.
-     *
-     * @param request       Yêu cầu lưu hàng loạt kèm danh sách các ca trực
-     * @param currentUserId ID của Admin thực hiện
-     * @return Toàn bộ lịch trực tuần sau khi đã sao chép/cập nhật
-     */
+    // UC-86: initialize an empty future week from the immediately preceding week.
     @Override
     public WeeklyScheduleResponse batchSaveWeeklySchedule(WeeklyBatchScheduleRequest request, UUID currentUserId) {
-        LocalDate startDate = request.getStartDate();
-        LocalDate endDate = request.getEndDate();
-
-        if (startDate.isAfter(endDate)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không thể sau ngày kết thúc");
+        LocalDate start = request.getStartDate();
+        LocalDate end = request.getEndDate();
+        LocalDate today = LocalDate.now(clock.withZone(VIETNAM_ZONE));
+        if (start.getDayOfWeek() != DayOfWeek.MONDAY || !start.isAfter(today) || !end.equals(start.plusDays(6))) {
+            throw new AppException(ErrorCode.REQUEST_VALIDATION_FAILED,
+                    "Chỉ có thể sao chép vào một tuần tương lai từ thứ Hai đến Chủ nhật.");
         }
-
-        ZonedDateTime nowVN = clock.instant().atZone(VIETNAM_ZONE);
-        LocalDate todayVN = nowVN.toLocalDate();
-        if (endDate.isBefore(todayVN)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không thể sao chép lịch trực cho tuần đã qua trong quá khứ");
+        dutyScheduleRepository.lockForWeeklyCopy();
+        if (dutyScheduleRepository.existsByWorkDateBetween(start, end)) {
+            throw new AppException(ErrorCode.DUTY_WEEK_OCCUPIED);
         }
-
-        LocalDate deleteFrom = startDate.isBefore(todayVN) ? todayVN : startDate;
-        List<DutySchedule> existing = dutyScheduleRepository.findByWorkDateBetweenOrderByWorkDateAscShiftAsc(deleteFrom, endDate);
-
-        // BR-113: Kiểm tra xem các ca trực bị xóa đè trong ngày hôm nay có ca nào đang có bệnh nhân dở dang không
-        for (DutySchedule s : existing) {
-            if (s.getWorkDate().isEqual(todayVN)) {
-                checkWorkInProgress(s, "sao chép lịch trực đè lên ngày hôm nay");
-            }
+        LocalDate sourceStart = start.minusWeeks(1);
+        LocalDate sourceEnd = start.minusDays(1);
+        List<DutyScheduleItemResponse> source = getWeeklySchedule(sourceStart, sourceEnd).getItems();
+        if (source.isEmpty()) {
+            throw new AppException(ErrorCode.DUTY_COPY_SOURCE_INVALID, "Tuần liền trước chưa có ca trực để sao chép.");
         }
-
-        dutyScheduleRepository.deleteAll(existing);
-        dutyScheduleRepository.flush();
-
+        Set<UUID> eligible = dutyScheduleRepository.findEligibleCopySourceIds(sourceStart, sourceEnd);
+        List<DutySchedule> copies = new ArrayList<>();
         Instant now = clock.instant();
-        List<DutySchedule> newSchedules = new ArrayList<>();
-
-        Map<UUID, StaffAccount> staffMap = staffAccountRepository.findAll().stream()
-                .collect(Collectors.toMap(StaffAccount::getId, s -> s, (s1, s2) -> s1));
-        Map<UUID, Room> roomMap = roomRepository.findAll().stream()
-                .collect(Collectors.toMap(Room::getId, r -> r, (r1, r2) -> r1));
-
-        Set<String> roomShiftKeys = new HashSet<>();
-        Set<String> staffShiftKeys = new HashSet<>();
-
-        if (request.getItems() != null) {
-            for (DutyScheduleSaveRequest item : request.getItems()) {
-                if (isPastShift(item.getWorkDate(), item.getShift())) {
-                    continue;
-                }
-                if (item.getStaffAccountId() == null || item.getRoomId() == null) {
-                    continue;
-                }
-
-                StaffAccount staff = staffMap.get(item.getStaffAccountId());
-                Room room = roomMap.get(item.getRoomId());
-                if (staff == null || room == null) {
-                    continue;
-                }
-
-                // Kiểm tra vai trò nhân viên và loại phòng
-                if (staff.getRole() == Role.DOCTOR && room.getType() != RoomType.EXAMINATION) {
-                    continue;
-                }
-                if (staff.getRole() == Role.TECHNICIAN && room.getType() != RoomType.PARACLINICAL) {
-                    continue;
-                }
-                if (staff.getRole() != Role.DOCTOR && staff.getRole() != Role.TECHNICIAN) {
-                    continue;
-                }
-
-                // Kiểm tra 1 phòng 1 ca chỉ 1 người & 1 người 1 ca chỉ trực 1 lần
-                String roomKey = item.getWorkDate() + "_" + item.getShift() + "_" + item.getRoomId();
-                String staffKey = item.getWorkDate() + "_" + item.getShift() + "_" + item.getStaffAccountId();
-                if (!roomShiftKeys.add(roomKey) || !staffShiftKeys.add(staffKey)) {
-                    continue;
-                }
-
-                DutySchedule entity = new DutySchedule(
-                        uuidV7Generator.next(),
-                        now,
-                        item.getWorkDate(),
-                        item.getShift(),
-                        item.getStaffAccountId(),
-                        item.getRoomId(),
-                        item.getNotes(),
-                        currentUserId
-                );
-                newSchedules.add(entity);
+        for (DutyScheduleItemResponse item : source) {
+            if (!eligible.contains(item.getId())) {
+                String shift = item.getShift() == DutyShift.MORNING ? "sáng" : "chiều";
+                String room = item.getRoomName() == null ? "chưa có phòng" : item.getRoomName();
+                throw new AppException(ErrorCode.DUTY_COPY_SOURCE_INVALID,
+                        "Vui lòng kiểm tra nhân viên và phòng của ca " + shift + " ngày " + item.getWorkDate()
+                                + " (" + item.getStaffName() + ", " + room + ").");
             }
+            copies.add(new DutySchedule(uuidV7Generator.next(), now, item.getWorkDate().plusWeeks(1),
+                    item.getShift(), item.getStaffAccountId(), item.getRoomId(), item.getNotes(), currentUserId));
         }
-
-        try {
-            dutyScheduleRepository.saveAllAndFlush(newSchedules);
-        } catch (DataIntegrityViolationException ex) {
-            throw conflictFromConstraint(ex);
-        }
-
-        return getWeeklySchedule(startDate, endDate);
+        dutyScheduleRepository.saveAllAndFlush(copies);
+        return getWeeklySchedule(start, end);
     }
 
     // UC-86 (EF-02): trung ca do 2 nguoi luu cung luc (BR-55, MSG76, MSG82)
