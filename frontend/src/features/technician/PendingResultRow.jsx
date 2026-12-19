@@ -1,3 +1,4 @@
+// nút nhập kết quả
 import { Plus } from 'lucide-react';
 
 export function PendingResultRow({ baseCode, handleOpenResultForm, hasMultiple, isOverdue, order, queueNumStr }) {

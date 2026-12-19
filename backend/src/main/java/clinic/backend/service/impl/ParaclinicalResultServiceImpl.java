@@ -414,6 +414,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
     }
 
     // UC-67, UC-68: tai du lieu cua 1 chi tiet chi dinh
+    // tìm dịch vụ và xác định mẫu
     // thong tin chi tiet trong phieu
     private Context load(ParaclinicalOrderDetail detail) {
 
@@ -426,7 +427,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
         return new Context(detail, order, service, resultFormOf(service), visit, patient);
     }
 
-    // UC-67 buoc 2: chon loai phieu theo dich vu (xet nghiem, X-quang, CT, MRI, sieu am, noi soi, dien tim)
+    // UC-67 buoc 2: chon loai phieu theo dịch vụ (xet nghiem, X-quang, CT, MRI, sieu am, noi soi, dien tim)
     // TBD: danh muc dich vu chua co truong mau phieu nen chon theo loai + ten dich vu
     // chon MAU PHIEU theo loai dich vu: xet nghiem / sieu am / noi soi / dien tim / MRI / CT / X-quang (theo ten)
     static ResultForm resultFormOf(MedicalService service) {
@@ -770,40 +771,48 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
 
     // ---- du lieu tra ve ----------------------------------------------------------------------------------------
 
-    // UC-67, UC-68: doi ket qua sang response
-    // DUNG KET QUA TRA VE FE: thong tin phieu, benh nhan, chi so, ket qua da luu, may, cac tab cung dot, isPerformer
+    // UC-67, UC-68: Mặc định dựng dữ liệu cho màn nhập kết quả, gồm các tab dịch vụ cùng phiếu.
     private ParaclinicalResultResponse toResponse(Context context, UUID technicianAccountId) {
         return toResponse(context, technicianAccountId, true);
     }
 
-    // UC-67, UC-68: doi ket qua sang response (kem du lieu sua neu dang nhap)
-    // forEditing = false: bac si chi xem, bo qua cac tab (bot 1 query)
+    // Dựng response cho một dòng dịch vụ. Chế độ chỉ xem truyền forEditing = false để bỏ qua các tab liên quan.
     private ParaclinicalResultResponse toResponse(Context context, UUID technicianAccountId, boolean forEditing) {
+        // detail là dòng dịch vụ đang mở. order là phiếu chỉ định có thể chứa nhiều dòng dịch vụ.
         ParaclinicalOrderDetail detail = context.detail();
         ParaclinicalOrder order = context.order();
+        // Cho frontend biết người đang xem có phải người thực hiện. Chỉ xét nghiệm mới có danh sách chỉ số.
         boolean isPerformer = technicianAccountId.equals(detail.getPerformerAccountId());
         List<LabRow> rows = context.isLab() ? labRows(context) : List.of();
+
+        // Tra kết quả đã lưu theo ID dòng dịch vụ. Nếu chưa có kết quả, giữ result = null và số lần in = 0.
         int printCount = 0;
         ParaclinicalResultResponse.Result result = null;
         if (context.isLab()) {
+            // Xét nghiệm dùng LabResult, gồm các giá trị đã nhập cho từng chỉ số.
             Optional<LabResult> lab = labResultRepository.findByOrderDetailId(detail.getId());
             if (lab.isPresent()) {
                 printCount = lab.get().getPrintCount();
                 result = labResult(lab.get());
             }
         } else {
+            // Các mẫu khác như CT, MRI dùng ImagingResult để lấy nội dung đã lưu.
             Optional<ImagingResult> imaging = imagingResultRepository.findByOrderDetailId(detail.getId());
             if (imaging.isPresent()) {
                 printCount = imaging.get().getPrintCount();
                 result = imagingResult(imaging.get());
             }
         }
+        // Dùng trạng thái kết quả hiện tại để đánh dấu bản nháp khi dựng các tab cùng phiếu.
+        // Các tab được giới hạn theo cùng phòng và cùng người thực hiện.
         boolean currentIsDraft = result != null && !"SUBMITTED".equals(result.status());
         List<ParaclinicalResultResponse.SiblingService> siblingServices = forEditing
                 ? siblingServices(detail, order, currentIsDraft, technicianAccountId)
                 : List.of();
+        // Lấy tên bác sĩ chỉ định và người thực hiện để hiển thị trên phiếu.
         Map<UUID, String> staffNames = staffNames(order.getDoctorAccountId(), detail.getPerformerAccountId());
         return new ParaclinicalResultResponse(
+                // detail.getId() xác định dòng dịch vụ. context.form() là printForm để frontend chọn mẫu nhập.
                 detail.getId(), order.getSophieu(), context.form(), context.service().getType().name(),
                 sectionOf(context, rows), context.service().getCode(), detail.getTenchidinh(),
                 staffNames.get(order.getDoctorAccountId()), order.getNoichidinh(), null, performingDepartment(detail),
@@ -812,14 +821,17 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
                 patient(context), order.getChandoansobo(),
                 context.visit().map(Visit::getLydovaovien).orElse(null),
                 context.visit().map(Visit::getLydovaovien).orElse(null),
+                // Chỉ mẫu MRI nhận thêm thông tin sàng lọc từ dòng chỉ định.
                 context.form() == ResultForm.MRI ? screening(detail) : null,
                 detail.getNgaychidinh(), detail.getPerformedAt(), statusOf(detail),
                 detail.getPerformerAccountId() == null ? null : new ParaclinicalResultResponse.Performer(
                         detail.getPerformerAccountId(), staffNames.get(detail.getPerformerAccountId())),
                 isPerformer,
+                // Danh mục chỉ số để dựng ô nhập. result chứa dữ liệu đã nhập để điền lại form.
                 rows.stream().map(ParaclinicalResultServiceImpl::parameter).toList(),
                 result, printCount,
                 context.visit().map(Visit::getSovaovien).orElse(null),
+                // Bổ sung thông tin cơ sở khám để hiển thị trên phiếu kết quả.
                 clinicFacilityRepository.findCurrent()
                         .map(facility -> new ParaclinicalResultResponse.Clinic(
                                 facility.getTenCskcb(), facility.getDiachi(), facility.getSodienthoai()))

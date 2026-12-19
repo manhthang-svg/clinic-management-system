@@ -71,6 +71,7 @@ function Field({ label, value, onChange, placeholder, maxLength = 500, rows = 2,
 }
 
 /** Component ô nhập chỉ số sinh hiệu (mạch, nhiệt độ, huyết áp, SpO2...) kèm đơn vị đo. */
+// VITAL_RULES
 function Vital({ label, value, unit, onChange, error, type = 'number' }) {
     const errorId = useId();
     return (

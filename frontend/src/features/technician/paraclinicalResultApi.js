@@ -50,6 +50,7 @@ function toRequest(form) {
   };
 }
 
+// api lấy dữ liệu phiếu
 export function createResultApi(client = defaultClient) {
   const call = async (path, options) => {
     try {
