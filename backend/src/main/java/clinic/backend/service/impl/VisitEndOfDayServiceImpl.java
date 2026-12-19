@@ -1,3 +1,4 @@
+// abandonAtEndOfDay trạng thái bỏ khám
 package clinic.backend.service.impl;
 
 import java.time.Clock;
@@ -140,7 +141,7 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
         if (from == VisitStatus.WAITING_FEE_PAYMENT) {
             visit.cancelAtEndOfDay(now);
             outcome = Outcome.CANCELLED;
-        } else {
+        } else { // BR-22: chay sau nua dem
             visit.abandonAtEndOfDay(now);
             outcome = Outcome.ABANDONED;
         }

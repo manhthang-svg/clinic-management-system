@@ -802,25 +802,37 @@ public class VisitServiceImpl implements VisitService {
         return toResponse(visitRepository.save(visit));
     }
 
-    // UC-44 buoc 3 (EF-04): dung luot trong hang cho (BR-18)
+    /**
+     * kiểm tra xem bác sĩ có được khám ko
+     * UC-44, UC-46: Kiểm tra lượt chờ khám trước khi bắt đầu, bỏ qua hoặc tiếp nhận lại.
+     * returning là true khi tiếp nhận lại lượt đã bỏ qua. Bắt đầu và bỏ qua truyền false.
+     */
     private void requireClinicalQueueTurn(StaffPrincipal principal, Visit visit, Instant now, boolean returning) {
+        // Quy tắc đứng đầu hàng chỉ áp dụng cho WAITING. Lượt chờ kết luận đi tiếp theo kiểm tra của hàm gọi.
         if (visit.getStatus() != VisitStatus.WAITING) {
             return;
         }
+        // Đọc lại các lượt đang chờ hoặc đang khám của chính phòng này trong ngày theo giờ phòng khám.
         LocalDate today = LocalDate.ofInstant(now, CLINIC_ZONE);
         List<Visit> queue = visitRepository.findAllByRoomIdAndQueueDateAndStatusIn(
                 visit.getRoomId(), today, List.of(VisitStatus.WAITING, VisitStatus.IN_EXAMINATION));
+        // Cả gọi theo thứ tự và tiếp nhận lại đều yêu cầu lượt thuộc hôm nay và phòng chưa có ca đang khám.
         if (!today.equals(visit.getQueueDate())
                 || queue.stream().anyMatch(item -> item.getStatus() == VisitStatus.IN_EXAMINATION)) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
         }
+        // Lượt đã bỏ qua quay lại được tiếp nhận sau hai kiểm tra trên, không cần đứng đầu hàng chờ thường.
         if (returning) {
             return;
         }
+        // Chỉ xét lượt đang chờ và chưa bị bỏ qua khi tìm bệnh nhân kế tiếp.
         List<Visit> waiting = queue.stream()
                 .filter(item -> item.getStatus() == VisitStatus.WAITING && !item.isSkipped())
                 .toList();
+        // Nạp giờ thu phí của lượt dịch vụ để dùng đúng quy tắc sắp xếp đang áp dụng trên danh sách bác sĩ.
         Map<UUID, Instant> paymentTimes = examinationPaymentTimes(waiting);
+        // min() lấy lượt đứng đầu theo comparator: ưu tiên, thời điểm vào hàng, rồi số thứ tự khi bằng nhau.
+        // So ID vừa tìm với ID bác sĩ chọn. Hàng rỗng hoặc chọn lượt khác đầu hàng thì báo xung đột.
         boolean isNext = waiting.stream()
                 .map(item -> toDoctorQueueItem(item, principal.accountId(), null, null, Map.of()))
                 .min((left, right) -> compareDoctorQueueItems(left, right, paymentTimes))
