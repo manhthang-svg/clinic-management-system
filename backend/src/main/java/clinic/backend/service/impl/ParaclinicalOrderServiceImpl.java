@@ -121,27 +121,32 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 .toList();
     }
 
-    // UC-49 buoc 2, 4: cac phong dang hoat dong co KTV truc cua tung nhom dich vu (BR-10, BR-28)
     /**
-     * Active paraclinical rooms by service group, in room-code order, with their waiting counts: two queries in
-     * all instead of one per group and one per room.
+     * UC-49, BR-10, BR-28: Chuẩn bị danh sách phòng CLS theo nhóm dịch vụ cho màn chỉ định.
+     * Mỗi nhóm dịch vụ là một khóa trong Map. Giá trị là các RoomOption của nhóm đó.
+     * Mỗi RoomOption có thông tin phòng, số dòng dịch vụ đang chờ và cờ có người trực ở thời điểm hiện tại.
      */
     private Map<UUID, List<ParaclinicalServiceOptionResponse.RoomOption>> activeRoomOptions() {
+        // 1. Lấy phòng CLS đang hoạt động theo mã phòng. Chỉ giữ phòng đã được gắn nhóm dịch vụ.
         List<Room> rooms = roomRepository
                 .findByTypeAndStatusOrderByRoomCodeAsc(RoomType.PARACLINICAL, ActivationStatus.ACTIVE)
                 .stream()
                 .filter(room -> room.getServiceGroupId() != null)
                 .toList();
+        // Danh sách rỗng thì trả Map rỗng ngay để bỏ qua bước đếm dịch vụ và tra ca trực.
         if (rooms.isEmpty()) {
             return Map.of();
         }
+        // 2. Đếm số dòng dịch vụ WAITING của tất cả phòng trong một lần truy vấn, rồi tra theo roomId.
         Map<UUID, Long> waiting = paraclinicalOrderDetailRepository
                 .countByRoomIdsAndStatus(rooms.stream().map(Room::getId).toList(), ParaclinicalOrderDetailStatus.WAITING)
                 .stream()
                 .collect(Collectors.toMap(
                         ParaclinicalOrderDetailRepository.RoomCount::getRoomId,
                         ParaclinicalOrderDetailRepository.RoomCount::getTotal));
+        // 3. Lấy tập ID các phòng có nhân viên trực với tài khoản đang hoạt động.
         Set<UUID> staffed = paraclinicalRoomDuty.staffedRooms(clock.instant());
+        // 4. Gom phòng theo serviceGroupId. Phòng không có dòng WAITING được tính là 0.
         return rooms.stream().collect(Collectors.groupingBy(
                 Room::getServiceGroupId,
                 LinkedHashMap::new,
@@ -151,18 +156,23 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                         Collectors.toList())));
     }
 
-    // UC-49 buoc 4: phong it dich vu cho nhat, bang nhau lay ma phong nho hon (BR-28)
     /**
-     * The preselected room: one with staff on duty now first, then the fewest waiting, then the lower room code.
-     * Without any staffed room the same order applies to all rooms ({@link PaymentCompletionService#leastBusyRoom}).
+     * UC-49, BR-28: Chọn ID phòng từ danh sách phòng của nhóm dịch vụ.
+     * Cờ onDuty và số dòng dịch vụ WAITING đã được tính trong activeRoomOptions().
+     * Nếu tất cả phòng đều thiếu người trực, vẫn so số dòng chờ rồi mã phòng.
+     * Khi tạo chỉ định, createOrder() kiểm tra nhóm có ít nhất một phòng có người trực ở bước riêng.
      */
     private static UUID leastBusy(List<ParaclinicalServiceOptionResponse.RoomOption> rooms) {
         return rooms.stream()
                 .min(Comparator
+                        // 1. .min() xếp false trước true. Đảo cờ onDuty để phòng có người trực đứng trước.
                         .comparing((ParaclinicalServiceOptionResponse.RoomOption room) -> !room.onDuty())
+                        // 2. Nếu cùng trạng thái trực, chọn phòng có ít dòng dịch vụ đang chờ hơn.
                         .thenComparingLong(ParaclinicalServiceOptionResponse.RoomOption::waitingCount)
+                        // 3. Nếu số dòng chờ bằng nhau, so mã phòng tăng dần. Mã null xếp cuối.
                         .thenComparing(ParaclinicalServiceOptionResponse.RoomOption::roomCode,
                                 Comparator.nullsLast(Comparator.naturalOrder())))
+                // Trả ID của phòng được chọn. Danh sách phòng rỗng thì trả null.
                 .map(ParaclinicalServiceOptionResponse.RoomOption::roomId)
                 .orElse(null);
     }

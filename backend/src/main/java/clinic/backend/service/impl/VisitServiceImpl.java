@@ -640,47 +640,58 @@ public class VisitServiceImpl implements VisitService {
         return times;
     }
 
-    // UC-43 buoc 7, UC-45 buoc 2: thu tu hang cho (BR-14, BR-18, BR-21)
+    /**
+     * UC-43, UC-45: So sánh hai lượt để sắp danh sách bác sĩ và xác định lượt chờ khám kế tiếp.
+     * left và right là hai lượt đang được so. Kết quả âm xếp left trước, kết quả dương xếp right trước.
+     * Mỗi tiêu chí trả 0 khi hai lượt bằng nhau theo tiêu chí đó, lúc này mới xét tiếp tiêu chí sau.
+     * paymentTimes chứa thời điểm thu phí khám theo ID lượt dịch vụ, đã được tải trước khi sắp xếp.
+     */
     private int compareDoctorQueueItems(DoctorQueueItemResponse left, DoctorQueueItemResponse right,
                                        Map<UUID, Instant> paymentTimes) {
+        // 1. So nhóm trạng thái trước mọi tiêu chí khác. Ví dụ, Đang khám (0) đứng trước Chờ khám (1).
         int category = Integer.compare(queueCategory(left), queueCategory(right));
         if (category != 0) {
             return category;
         }
+
+        // 2. Hai lượt đã cùng nhóm nên chỉ cần xem left để chọn nhánh. Cờ bỏ qua đã được tính khi chia nhóm.
         if (left.isSkipped()) {
+            // Đã bỏ qua: so thời điểm bỏ qua từ sớm đến muộn. Giá trị null đứng sau thời điểm có dữ liệu.
             int skippedAt = Comparator.nullsLast(Comparator.<Instant>naturalOrder())
                     .compare(left.skippedAt(), right.skippedAt());
             if (skippedAt != 0) {
                 return skippedAt;
             }
         } else if (isWaiting(left)) {
-            // Only priority visits go first. Transferred and regular visits share one order by queue time,
-            // so a transfer keeps the place it earned in its first room.
+            // Chờ khám: so cờ ưu tiên trước. Java xếp false trước true khi so theo thứ tự tự nhiên.
+            // Đảo đối số để lượt ưu tiên đứng trước. Ví dụ, left ưu tiên và right thường thì
             int priority = Boolean.compare(right.isPriority(), left.isPriority());
             if (priority != 0) {
                 return priority;
             }
+            // Chỉ khi cùng mức ưu tiên mới so giờ vào hàng. Ai vào hàng sớm hơn thì đứng trước.
             int queueTime = Comparator.nullsLast(Comparator.<Instant>naturalOrder())
                     .compare(queueTime(left, paymentTimes), queueTime(right, paymentTimes));
             if (queueTime != 0) {
                 return queueTime;
             }
         } else if (left.status() == VisitStatus.WAITING_CONCLUSION) {
+            // Chờ kết luận: ca ưu tiên đứng trước. Hai ca cùng mức ưu tiên được xếp theo số thứ tự.
             int priority = Boolean.compare(right.isPriority(), left.isPriority());
             if (priority != 0) {
                 return priority;
             }
         }
+        // 3. So số thứ tự khi các tiêu chí trên bằng nhau hoặc nhóm không cần so thêm.
         return Integer.compare(left.queueNumber(), right.queueNumber());
     }
 
-    // UC-43 buoc 7: nhom sap xep theo trang thai
+    // Nhóm Đã bỏ qua lấy theo cờ isSkipped, kể cả khi lượt vẫn mang trạng thái chờ ban đầu.
     private static int queueCategory(DoctorQueueItemResponse item) {
         if (item.isSkipped()) {
             return 4;
         }
-        // The patient being examined leads the merged patient list, ahead of those still waiting,
-        // and patients away for paraclinical services follow the waiting ones.
+        // Nhóm có số nhỏ hơn được xếp trước trong danh sách gộp.
         return switch (item.status()) {
             case IN_EXAMINATION -> 0;
             case WAITING -> 1;
@@ -695,11 +706,8 @@ public class VisitServiceImpl implements VisitService {
         return !item.isSkipped() && item.status() == VisitStatus.WAITING;
     }
 
-    // UC-43 buoc 7: thoi diem vao hang (BR-18)
-    /**
-     * When a waiting visit joined the queue: a service (DV) visit when its examination fee was paid,
-     * any other visit (BHYT) when it was registered (thoigianvaovien).
-     */
+    // BR-18: Lượt dịch vụ vào hàng theo giờ thu phí khám, dùng giờ vào viện nếu không có mốc thu phí.
+    // Lượt BHYT dùng giờ vào viện vì được xếp hàng ngay khi đăng ký.
     private static Instant queueTime(DoctorQueueItemResponse item, Map<UUID, Instant> paymentTimes) {
         if (item.doituongbnLoai() == VisitDoituongbnLoai.DV) {
             return paymentTimes.getOrDefault(item.id(), item.thoigianvaovien());

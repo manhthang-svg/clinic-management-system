@@ -399,19 +399,18 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
         return new DisplayData(serviceMap, recordMap, visitMap, patientMap, doctorMap);
     }
 
-    // UC-63 buoc 2-6: tai hang cho theo bo loc (BR-18, BR-19)
     /**
-     * Hàm điều phối xử lý truy vấn hàng đợi nội bộ:
-     * - Kiểm tra tính hợp lệ của tham số tìm kiếm, lọc trạng thái.
-     * - Tự động chọn phòng trực đầu tiên nếu KTV không truyền roomId.
-     * - Lấy các chỉ định trong hàng đợi (WAITING, IN_PROGRESS, SKIPPED) của phòng đó.
-     * - Lọc theo quyền xem (canView) và chuyển sang hàm queueResponse để tính toán thống kê và phân trang/lọc.
+     * UC-63, BR-18, BR-19: Tải hàng đợi theo phòng và quyền xem từng dòng chỉ định của người dùng.
+     * Dùng chung cho hàng đợi đầy đủ và bản tóm tắt. includeClinicalDetails quyết định mức chi tiết trả về.
      */
     private TechnicianQueueResponse getQueue(UUID roomId, String search, String status, String doctorRoom,
                                               UUID currentUserId, boolean includeClinicalDetails) {
+        // 1. Kiểm tra từ khóa và trạng thái lọc trước khi truy vấn danh sách.
         validateFilters(search, status, QUEUE_STATUSES);
         UUID targetRoomId = roomId;
         if (targetRoomId == null) {
+            // Khi client chưa chọn phòng, lấy phòng đầu tiên trong danh sách phòng của người dùng.
+            // Nếu danh sách phòng rỗng, trả số liệu 0 và không có dòng dịch vụ.
             List<TechnicianRoomResponse> userRooms = getTechnicianRooms(currentUserId);
             if (userRooms.isEmpty()) {
                 return new TechnicianQueueResponse(
@@ -423,16 +422,24 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
             targetRoomId = userRooms.getFirst().id();
         }
 
+        // 2. Xác định quyền xem từng dòng và quyền thao tác trên hàng đợi của phòng.
         QueueAccess access = queueAccess(currentUserId);
         boolean canManage = access.canManageRoom(targetRoomId);
+        // Kiểm tra riêng công việc của kỹ thuật viên đang chờ thanh toán hoặc chờ nhập kết quả.
+        // Cờ này bổ sung thông tin có công việc, không đưa các dòng vừa kiểm tra vào danh sách hàng đợi.
         boolean hasWorkOutsideQueue = access.isTechnician()
                 && paraclinicalOrderDetailRepository.findQueueWorkForTechnician(
                         List.of(targetRoomId), canManage ? List.of(targetRoomId) : List.of(), currentUserId, List.of(
                                 ParaclinicalOrderDetailStatus.PENDING_PAYMENT, ParaclinicalOrderDetailStatus.PENDING_RESULT))
                         .stream().anyMatch(access::hasOwnWork);
+        // 3. Lấy dòng chỉ định theo phòng. Mốc đầu ngày giới hạn các trạng thái ngoài WAITING và IN_PROGRESS.
+        // Sau truy vấn, chỉ giữ những dòng người dùng có quyền xem.
         Instant startOfDay = LocalDate.now(clock.withZone(CLINIC_ZONE)).atStartOfDay(CLINIC_ZONE).toInstant();
         var details = paraclinicalOrderDetailRepository.findQueueDetails(targetRoomId, startOfDay)
                 .stream().filter(access::canView).toList();
+        // 4. Ghép dữ liệu hiển thị rồi tính thống kê, lọc và sắp xếp trong queueResponse().
+        // Số thứ tự được đọc từ dòng chỉ định. checkInOrder() cấp số khi kỹ thuật viên xác nhận có mặt.
+        // doc queueResponse
         return queueResponse(details, loadDisplayData(details), access, targetRoomId, search, status, doctorRoom,
                 false, includeClinicalDetails, hasWorkOutsideQueue);
     }
@@ -578,7 +585,7 @@ public class TechnicianQueueServiceImpl implements TechnicianQueueService {
                     }
 
                     return true;
-                })
+                }) // sắp xếp stt cls
                 .sorted((a, b) -> {
                     // 1. Ưu tiên trước
                     if ("PRIORITY".equals(a.priority()) && !"PRIORITY".equals(b.priority())) return -1;

@@ -34,6 +34,7 @@ export function ParaclinicalResultPage({ api: injectedApi }) {
   const [siblings, setSiblings] = useState(null);
   const [error, setError] = useState(null);
 
+  // paraclinicalRéultApi get dữ liệu
   const load = useCallback((id) => {
     let request = cacheRef.current.get(id);
     if (!request) {
