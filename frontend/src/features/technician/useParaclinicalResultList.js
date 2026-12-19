@@ -175,6 +175,7 @@ export function useParaclinicalResultList() {
   };
 
   // Điều hướng đến màn hình nhập kết quả UC-67 (mở thẳng form, chuyển dịch vụ bằng Tab trên form)
+  // ParaclinicalResultPage.jsx và gọi printform
   const handleOpenResultForm = (order) => {
     const ownServices = order.services.filter((service) => service.isPerformer);
     const targetService = ownServices.find((service) => service.status === 'DRAFT') || ownServices[0];
