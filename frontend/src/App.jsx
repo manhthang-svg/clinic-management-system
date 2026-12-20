@@ -21,7 +21,7 @@ function homePathForRole(role) {
     case 'ADMIN':
       return ROUTES.ADMIN.DASHBOARD;
     case 'CASHIER':
-      return '/cashier';
+      return ROUTES.CASHIER.PAYMENTS;
     case 'RECEPTIONIST':
       return '/receptionist';
     case 'DOCTOR':

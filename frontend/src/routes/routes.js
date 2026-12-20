@@ -48,7 +48,8 @@ export const ROUTES = {
   },
 
   CASHIER: {
-    OVERVIEW: '/cashier',
+    // trang Tong quan thu ngan da an: vao quay thu ngan la mo trang Thanh toan
+    OVERVIEW: '/cashier/payments',
     SCHEDULES: '/cashier/schedules',
     PAYMENTS: '/cashier/payments',
     PAYMENT_DETAIL: '/cashier/payments/:id',
