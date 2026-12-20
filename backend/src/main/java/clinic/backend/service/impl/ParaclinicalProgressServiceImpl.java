@@ -58,7 +58,7 @@ public class ParaclinicalProgressServiceImpl implements ParaclinicalProgressServ
         }
 
         Instant now = clock.instant();
-        lockedVisit.markAsWaitingConclusion(now);
+        lockedVisit.markAsWaitingConclusion(now);//set visit to 'WAITING_CONCLUSION'
         visitRepository.save(lockedVisit);
 
         Map<String, Object> values = new LinkedHashMap<>();

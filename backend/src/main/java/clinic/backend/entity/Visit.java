@@ -20,7 +20,8 @@ import lombok.NoArgsConstructor;
 
 // UC-40 -> UC-48, UC-58: luot kham (BR-11, BR-15, BR-17, BR-18)
 /**
- * One visit of a patient, from registration to completion (I.2 sovaovien joins every export group).
+ * One visit of a patient, from registration to completion (I.2 sovaovien joins
+ * every export group).
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -105,7 +106,10 @@ public class Visit extends VersionedEntity {
     @Column(name = "noigioithieu_loai", length = 200)
     private String noigioithieuLoai;
 
-    /** TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13; CV 365 II.7, III.17. BR-129: only when referred by a facility. */
+    /**
+     * TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13; CV 365 II.7, III.17. BR-129: only when
+     * referred by a facility.
+     */
     @Column(name = "chandoancuanoigioithieu")
     private String chandoancuanoigioithieu;
 
@@ -123,7 +127,9 @@ public class Visit extends VersionedEntity {
     @Column(name = "queue_date", nullable = false)
     private LocalDate queueDate;
 
-    /** Null while the examination fee is unpaid; issued when it is paid (I1-D48). */
+    /**
+     * Null while the examination fee is unpaid; issued when it is paid (I1-D48).
+     */
     @Column(name = "queue_number")
     private Integer queueNumber;
 
@@ -139,7 +145,6 @@ public class Visit extends VersionedEntity {
 
     @Column(name = "completed_at")
     private Instant completedAt;
-
 
     // UC-40 -> UC-48, UC-58: luot kham (BR-11, BR-15, BR-17, BR-18)
     public Visit(
@@ -160,8 +165,7 @@ public class Visit extends VersionedEntity {
             LocalDate queueDate,
             Integer queueNumber,
             VisitStatus status,
-            VisitInsuranceVerifyStatus insuranceVerifyStatus
-    ) {
+            VisitInsuranceVerifyStatus insuranceVerifyStatus) {
         this(
                 id, createdAt, sovaovien, patientId, roomId, registeredByAccountId, thoigianvaovien,
                 doituongbnLoai, mabhyt, null, null, null, null, null, null, null, lydotiepnhan,
@@ -195,8 +199,7 @@ public class Visit extends VersionedEntity {
             LocalDate queueDate,
             Integer queueNumber,
             VisitStatus status,
-            VisitInsuranceVerifyStatus insuranceVerifyStatus
-    ) {
+            VisitInsuranceVerifyStatus insuranceVerifyStatus) {
         super(id, createdAt);
 
         this.sovaovien = sovaovien;
@@ -231,7 +234,9 @@ public class Visit extends VersionedEntity {
         this.followupAppointmentId = appointmentId;
     }
 
-    /** BR-94: the referral source "Y tế" (TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13). */
+    /**
+     * BR-94: the referral source "Y tế" (TT 32/2023/TT-BYT mẫu 15/BV1 mục I.13).
+     */
     public static final String REFERRAL_HEALTH_FACILITY = "CO_SO_Y_TE";
 
     // UC-47: luot duoc gioi thieu (BR-129)
@@ -240,7 +245,10 @@ public class Visit extends VersionedEntity {
     }
 
     // UC-47 buoc 5: chan doan noi gioi thieu (BR-129)
-    /** BR-129: kept only when the visit was referred by a health facility; cleared otherwise. */
+    /**
+     * BR-129: kept only when the visit was referred by a health facility; cleared
+     * otherwise.
+     */
     public void updateReferralDiagnosis(String diagnosis, Instant now) {
         this.chandoancuanoigioithieu = isReferredByHealthFacility() ? diagnosis : null;
         touch(now);
@@ -253,12 +261,14 @@ public class Visit extends VersionedEntity {
     }
 
     // UC-71: da thu phi kham, vao hang cho (BR-15, BR-18)
-    /** BR-15, I1-D48: the examination fee is paid; the visit joins the waiting list with its new queue number. */
+    /**
+     * BR-15, I1-D48: the examination fee is paid; the visit joins the waiting list
+     * with its new queue number.
+     */
     public void markAsWaiting(int queueNumber) {
         if (this.status != VisitStatus.WAITING_FEE_PAYMENT) {
             throw new IllegalStateException(
-                    "Lượt khám không ở trạng thái chờ thanh toán"
-            );
+                    "Lượt khám không ở trạng thái chờ thanh toán");
         }
 
         this.queueNumber = queueNumber;
@@ -275,7 +285,8 @@ public class Visit extends VersionedEntity {
 
     // UC-49, UC-58, UC-76: con tinh lai muc huong duoc (BR-27)
     /**
-     * BR-27: the applied coverage rate is recalculated while the visit is open and fixed once the doctor confirms
+     * BR-27: the applied coverage rate is recalculated while the visit is open and
+     * fixed once the doctor confirms
      * the conclusion (Completed), or when the visit ends otherwise.
      */
     public boolean isCoverageOpen() {
@@ -287,7 +298,8 @@ public class Visit extends VersionedEntity {
 
     // UC-69 -> UC-72: luot BHYT thu sau ket luan (BR-15, BR-26)
     /**
-     * BR-15, BR-26: an insurance visit pays its examination and paraclinical fees only after the conclusion, when
+     * BR-15, BR-26: an insurance visit pays its examination and paraclinical fees
+     * only after the conclusion, when
      * the applied coverage rate is fixed (decision I1-D43).
      */
     public boolean awaitsConclusionBeforePayment() {
@@ -312,8 +324,10 @@ public class Visit extends VersionedEntity {
 
     // UC-48 buoc 9: chuyen phong, so moi (BR-18, BR-24)
     /**
-     * UC-48 / V11: the Doctor sends the called-in patient to another examination room. The visit is reused and
-     * waits there with the new room's queue number; the next Doctor who calls it takes it over.
+     * UC-48 / V11: the Doctor sends the called-in patient to another examination
+     * room. The visit is reused and
+     * waits there with the new room's queue number; the next Doctor who calls it
+     * takes it over.
      */
     public void transferTo(UUID destinationRoomId, int destinationQueueNumber, Instant transferredAt) {
         if (this.status != VisitStatus.IN_EXAMINATION || this.isSkipped) {
@@ -332,7 +346,8 @@ public class Visit extends VersionedEntity {
 
     // UC-67, UC-76: chuyen sang cho ket luan (BR-28, BR-41)
     /**
-     * UC-67, BR-41 (V14, S5): the last paraclinical service of the visit has finished, so the visit joins the
+     * UC-67, BR-41 (V14, S5): the last paraclinical service of the visit has
+     * finished, so the visit joins the
      * conclusion waiting list of its room.
      */
     public void markAsWaitingConclusion(Instant now) {
@@ -348,7 +363,7 @@ public class Visit extends VersionedEntity {
         if (this.status != VisitStatus.WAITING_CONCLUSION) {
             throw new IllegalStateException("Visit is not waiting for conclusion");
         }
-        this.doctorAccountId = doctorAccountId;
+        this.doctorAccountId = doctorAccountId;// Assign the visit to the Doctor
         touch(continuedAt);
     }
 
@@ -367,7 +382,8 @@ public class Visit extends VersionedEntity {
 
     // UC-46 buoc 4: tiep nhan lai (BR-21)
     /**
-     * Accepts a patient who returned after being skipped and resumes the interrupted stage.
+     * Accepts a patient who returned after being skipped and resumes the
+     * interrupted stage.
      */
     public void acceptSkipped(UUID acceptingDoctorAccountId, Instant acceptedAt) {
         if (!isSkipped) {
@@ -390,7 +406,10 @@ public class Visit extends VersionedEntity {
     }
 
     // UC-58 buoc 5: hoan thanh luot kham (BR-32)
-    /** UC-58 BR-58-04: the Doctor confirmed the conclusion and closed the record (BR-32, V19). */
+    /**
+     * UC-58 BR-58-04: the Doctor confirmed the conclusion and closed the record
+     * (BR-32, V19).
+     */
     public void complete(Instant now) {
         if (isSkipped
                 || (status != VisitStatus.IN_EXAMINATION && status != VisitStatus.WAITING_CONCLUSION)) {
@@ -402,7 +421,10 @@ public class Visit extends VersionedEntity {
     }
 
     // BR-22: luot chua thu phi kham sang Da huy
-    /** End-of-day job: the patient left before paying the examination fee (BR-22, V04). */
+    /**
+     * End-of-day job: the patient left before paying the examination fee (BR-22,
+     * V04).
+     */
     public void cancelAtEndOfDay(Instant now) {
         if (status != VisitStatus.WAITING_FEE_PAYMENT) {
             throw new IllegalStateException("Visit is not waiting for fee payment");
@@ -413,7 +435,8 @@ public class Visit extends VersionedEntity {
 
     // BR-22: luot chua xong sang Bo kham
     /**
-     * End-of-day job: an unfinished visit ends without a conclusion (BR-22, V09, V20). The skip flag is kept as
+     * End-of-day job: an unfinished visit ends without a conclusion (BR-22, V09,
+     * V20). The skip flag is kept as
      * history.
      */
     public void abandonAtEndOfDay(Instant now) {

@@ -243,12 +243,15 @@ public class PaymentItem extends CreatedOnlyEntity {
      * this, while it is unpaid; a clinic-price line never changes.
      */
     void reprice(short appliedCoverageRate) {
+        // Dòng tính theo giá phòng khám (dịch vụ không thuộc BHYT): bệnh nhân trả đủ, mức hưởng không ảnh hưởng.
         if (priceType != PriceType.INSURANCE) {
             return;
         }
+        // Mức hưởng phải trong khoảng 1-100%.
         if (!isValidRate(appliedCoverageRate)) {
             throw new IllegalArgumentException("Mức hưởng BHYT không hợp lệ");
         }
+        // Tính lại phần BHYT trả và phần bệnh nhân trả của dòng này.
         applyCoverage(appliedCoverageRate);
     }
 
@@ -260,8 +263,11 @@ public class PaymentItem extends CreatedOnlyEntity {
 
     // BR-27: ap muc huong
     private void applyCoverage(short rate) {
+        // Ghi lại mức hưởng đã áp cho dòng.
         this.coverageRate = rate;
+        // BHYT trả = chi phí trong phạm vi BHYT (giá BHYT, không vượt giá phòng khám) x mức hưởng %, làm tròn đến đồng.
         this.bhytChitra = insuranceAmount(insuranceScopeAmount, rate);
+        // Bệnh nhân trả = thành tiền - BHYT trả (gồm phần cùng chi trả và phần chênh lệch giá phòng khám với giá BHYT).
         this.benhnhanphaitra = thanhtien.subtract(bhytChitra);
     }
 

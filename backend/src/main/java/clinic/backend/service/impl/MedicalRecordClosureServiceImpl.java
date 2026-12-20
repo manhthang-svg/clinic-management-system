@@ -79,15 +79,20 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
     @Override
     @Transactional(readOnly = true)
     public ConclusionClosureResponse closureCheck(StaffPrincipal principal, UUID visitId) {
+        // Kiểm tra bác sĩ được thao tác lượt khám này; lấy lượt khám, bệnh án đang mở và bệnh nhân.
         Context context = guard.require(principal, visitId);
         Conclusion conclusion = conclusionRepository.findByMedicalRecordId(context.record().getId()).orElse(null);
+        // BR-30: số dịch vụ CLS chưa có kết quả (không tính dòng đã hoàn thành hoặc đã hủy).
         int pending = pendingParaclinical(context.record());
         Prescription prescription = prescriptionRepository.findByMedicalRecordId(context.record().getId())
                 .orElse(null);
+        // Có lịch hẹn tái khám đang ở trạng thái "Đã hẹn" hay không (chỉ để hiển thị, không chặn đóng hồ sơ).
         boolean followUp = followUpRepository.findByMedicalRecordId(context.record().getId())
                 .filter(FollowUpAppointment::isScheduled).isPresent();
+        // BR-47: không kê đơn thì đạt; có đơn thì đơn phải được hệ thống liên thông chấp nhận (ACCEPTED).
         boolean prescriptionOk = prescription == null
                 || prescription.getLienthongStatus() == PrescriptionLienthongStatus.ACCEPTED;
+
         return new ConclusionClosureResponse(
                 conclusion != null, conclusion == null ? null : conclusion.getVersion(), pending,
                 prescription == null ? null : prescription.getLienthongStatus().name(), followUp,
@@ -111,7 +116,6 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
         // BR-58-01: Phải có kết luận đã lưu trước khi đóng hồ sơ.
         Conclusion conclusion = conclusionRepository.findByMedicalRecordId(record.getId())
                 .orElseThrow(() -> new AppException(ErrorCode.CLOSE_CONCLUSION_REQUIRED));
-        // BR-58-02: Nếu kết luận đã đổi từ lúc mở hộp thoại, yêu cầu tải lại trước khi xác nhận.
         if (request == null || request.conclusionVersion() == null
                 || !request.conclusionVersion().equals(conclusion.getVersion())) {
             throw new AppException(ErrorCode.CONCURRENT_MODIFICATION);
@@ -139,9 +143,8 @@ public class MedicalRecordClosureServiceImpl implements MedicalRecordClosureServ
         if (recordArchiveRepository.existsBySoluutru(soluutru)) {
             throw new IllegalStateException("Archive number already used: " + soluutru);
         }
-        // Lấy ngày đóng theo giờ phòng khám rồi ghi ngày ra viện vào kết luận.
         LocalDate closingDate = LocalDate.ofInstant(now, RetentionRules.CLINIC_ZONE);
-        conclusion.discharge(closingDate, now);
+        conclusion.discharge(closingDate, now);// ngày ra viện
         conclusionRepository.save(conclusion);
         // Chuyển lượt khám sang COMPLETED và lưu thời điểm hoàn tất.
         visit.complete(now);

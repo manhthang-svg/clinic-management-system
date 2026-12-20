@@ -510,9 +510,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
 
         // 3. Hủy dịch vụ (lý do bắt buộc), bỏ dòng khỏi phiếu thu; hủy hết thì phiếu và phiếu chỉ định cũng hủy
-        detail.cancelByDoctor(doctorAccountId, request.reason(), now);
-        payment.cancelLine(detail.getId(), now);
-        order.cancelIfAllServicesCancelled(now);
+        detail.cancelByDoctor(doctorAccountId, request.reason(), now); // dịch vụ -> CANCELLED (kèm lý do)
+        payment.cancelLine(detail.getId(), now);                       // bỏ dòng khỏi phiếu thu; hết dòng thì phiếu thu -> CANCELLED
+        order.cancelIfAllServicesCancelled(now);                       // hủy hết dịch vụ thì phiếu chỉ định -> CANCELLED
         paraclinicalOrderRepository.save(order);
         paymentRepository.save(payment);
 

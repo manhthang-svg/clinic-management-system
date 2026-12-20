@@ -752,7 +752,7 @@ public class VisitServiceImpl implements VisitService {
         Instant now = clock.instant();
         requireClinicalQueueTurn(principal, visit, now, false);
         if (visit.getStatus() == VisitStatus.WAITING) {
-            visit.startExamination(principal.accountId(), now);
+            visit.startExamination(principal.accountId(), now);//Set visit status to 'IN_EXAMINATION'
         } else {
             visit.continueConclusion(principal.accountId(), now);
         }
@@ -773,7 +773,7 @@ public class VisitServiceImpl implements VisitService {
 
         Instant now = clock.instant();
         requireClinicalQueueTurn(principal, visit, now, false);
-        visit.markSkipped(now);
+        visit.markSkipped(now);//Set  isSkipped = true
         auditLogService.recordBusinessChange(
                 principal.accountId(), AuditLogAction.UPDATE, VISIT_AUDIT_ENTITY, visit.getId(),
                 visit.getSovaovien(), Map.of("action", "SKIP", "status", visit.getStatus().name()), now);
@@ -792,7 +792,7 @@ public class VisitServiceImpl implements VisitService {
         VisitStatus interruptedStage = visit.getStatus();
         Instant now = clock.instant();
         requireClinicalQueueTurn(principal, visit, now, true);
-        visit.acceptSkipped(principal.accountId(), now);
+        visit.acceptSkipped(principal.accountId(), now);//tiep nhan lai
         auditLogService.recordBusinessChange(
                 principal.accountId(), AuditLogAction.UPDATE, VISIT_AUDIT_ENTITY, visit.getId(),
                 visit.getSovaovien(), Map.of(
