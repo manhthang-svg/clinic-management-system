@@ -123,6 +123,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
 
     // UC-67 buoc 1-2: mo phieu nhap ket qua cua 1 dich vu
     // [UC-67 buoc 2-17] MO PHIEU: tai phieu ket qua de xem / nhap (GET /paraclinical-results/{id})
+    // resultFormOf lấy dữ liệu form trong load detail
     @Override
     @Transactional(readOnly = true)
     public ParaclinicalResultResponse get(UUID technicianAccountId, UUID orderDetailId) {
@@ -182,6 +183,7 @@ public class ParaclinicalResultServiceImpl implements ParaclinicalResultService 
         requireEditableBy(context, technicianAccountId);
         Instant now = clock.instant();
         validateForSubmit(context, request);
+        // ghi nội dung kết quả CLS của một dòng dịch vụ vào DB
         record(context, technicianAccountId, request, true, now);
 
         // dich vu -> HOAN THANH (buoc 45)
