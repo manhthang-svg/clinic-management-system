@@ -279,7 +279,6 @@ export function TransferRoomPanel({ visit, currentRoomName, onCancel, onDone, on
                 </dl>
             </aside>
 
-            {/* AF-01 (MSG38): "Tiếp tục chỉnh sửa" keeps the entered data; "Loại bỏ" closes without transferring. */}
             <ConfirmModal
                 isOpen={confirmTransfer}
                 title="Xác nhận chuyển phòng"

@@ -144,44 +144,44 @@ export default function DoctorWaitingListPage({
     initialTab = 'patients',
 }) {
     const {
-      acceptSkippedPatient,
-      actionsBlocked,
-      activeTab,
-      calling,
-      confirmPresent,
-      counts,
-      currentPage,
-      doctorName,
-      fetchQueue,
-      filtersActive,
-      interruptedStage,
-      lastUpdated,
-      loadError,
-      loading,
-      openClinicalExamination,
-      pageCount,
-      pageSize,
-      priority,
-      processingVisitId,
-      queueInfo,
-      resetFilters,
-      roomName,
-      rows,
-      search,
-      setActiveTab,
-      setInterruptedStage,
-      setPage,
-      setPageSize,
-      setPriority,
-      setSearch,
-      setVisitType,
-      showEmptyState,
-      skipPatient,
-      totalElements,
-      updatedDate,
-      updatedTime,
-      visitType,
-      waitingCount,
+        acceptSkippedPatient,
+        actionsBlocked,
+        activeTab,
+        calling,
+        confirmPresent,
+        counts,
+        currentPage,
+        doctorName,
+        fetchQueue,
+        filtersActive,
+        interruptedStage,
+        lastUpdated,
+        loadError,
+        loading,
+        openClinicalExamination,
+        pageCount,
+        pageSize,
+        priority,
+        processingVisitId,
+        queueInfo,
+        resetFilters,
+        roomName,
+        rows,
+        search,
+        setActiveTab,
+        setInterruptedStage,
+        setPage,
+        setPageSize,
+        setPriority,
+        setSearch,
+        setVisitType,
+        showEmptyState,
+        skipPatient,
+        totalElements,
+        updatedDate,
+        updatedTime,
+        visitType,
+        waitingCount,
     } = useDoctorWaitingList({ initialTab, loadProfile, visitApi });
 
     return (
@@ -230,6 +230,7 @@ export default function DoctorWaitingListPage({
 
                     <div className="flex flex-wrap gap-2" role="tablist">
                         {TABS.map((tab) => (
+                            // chuyển tab
                             <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => { setActiveTab(tab.id); setPage(1); }} className={`cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-teal-400 hover:text-teal-700'}`}>
                                 {tab.label} ({counts[tab.id]})
                             </button>
@@ -250,7 +251,7 @@ export default function DoctorWaitingListPage({
                             </div>
                             <SelectFilter id="waiting-priority" label="Lọc ưu tiên" value={priority} onChange={(value) => { setPriority(value); setPage(1); }} options={[['ALL', 'Tất cả ưu tiên'], ['PRIORITY', 'Ưu tiên'], ['NORMAL', 'Thường']]} />
                             <SelectFilter id="waiting-type" label="Lọc loại khám" value={visitType} onChange={(value) => { setVisitType(value); setPage(1); }} options={[['ALL', 'Tất cả loại khám'], ['BHYT', 'BHYT'], ['DV', 'Dịch vụ']]} />
-                            {activeTab === 'skipped' && (
+                            {activeTab === 'skipped' && ( // danh sách bệnh nhân vằng mặt 
                                 <SelectFilter
                                     id="waiting-interrupted-stage"
                                     label="Lọc giai đoạn bị gián đoạn"

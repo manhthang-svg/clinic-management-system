@@ -330,7 +330,7 @@ public class PaymentServiceImpl implements PaymentService {
 
         // ghi nhan da thu: phuong thuc, thu ngan, so bien lai (moi phieu 1 so bien lai)
         for (Payment receipt : Stream.concat(Stream.of(payment), companions.stream()).toList()) {
-            receipt.markAsPaid(request.paymentMethod(), cashierAccountId, receiptNumberOf(receipt));
+            receipt.markAsPaid(request.paymentMethod(), cashierAccountId, receiptNumberOf(receipt));//set payment to "PAID"
             paymentRepository.save(receipt);
             // xu ly sau khi thu (dung chung voi PayOS): phi kham -> vao hang cho; phi CLS -> chia phong (BR-28)
             paymentCompletionService.completePaidReceipt(receipt, cashierAccountId);

@@ -133,7 +133,9 @@ public class ConclusionServiceImpl implements ConclusionService {
         Icd10 main = mainDiagnosis(request, context.patient(), day);
         List<Icd10> secondary = secondaryDiagnoses(request.secondaryIcd10Codes(), main, context.patient(), day);
         // Sau khi đơn thuốc đã được liên thông chấp nhận, giữ nguyên bộ mã chẩn đoán đã lưu.
-        if (conclusion != null && diagnosesLocked(context.record()) && diagnosesChanged(conclusion, main, secondary)) {
+        if (conclusion != null
+                && diagnosesLocked(context.record()) // bệnh án có đơn thuốc ở trạng thái ACCEPTED
+                && diagnosesChanged(conclusion, main, secondary)) { // so sánh chuẩn đoán đã lưu và vừa gửi lên
             throw new AppException(ErrorCode.CONCLUSION_DIAGNOSES_LOCKED);
         }
 

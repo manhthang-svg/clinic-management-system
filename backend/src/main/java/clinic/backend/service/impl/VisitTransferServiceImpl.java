@@ -117,7 +117,6 @@ public class VisitTransferServiceImpl implements VisitTransferService {
         if (reason.length() < REASON_MIN || reason.length() > REASON_MAX) {
             throw new AppException(ErrorCode.TRANSFER_REASON_INVALID);
         }
-        // Locked: a second transfer of the same visit waits here, then finds it no longer transferable (EF-06).
         Visit visit = visitRepository.findByIdForUpdate(visitId)
                 .orElseThrow(() -> new AppException(ErrorCode.VISIT_NOT_FOUND));
         requireTransferable(visit, sourceRoomId);

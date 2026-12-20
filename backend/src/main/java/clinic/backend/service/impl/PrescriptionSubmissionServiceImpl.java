@@ -181,21 +181,29 @@ public class PrescriptionSubmissionServiceImpl implements PrescriptionSubmission
     // UC-90 buoc 4 (EF-01): thuoc van hop le (BR-33, BR-47, BR-107)
     /** BR-59-03, BR-59-05: every medicine is still an active ordinary one and long courses still qualify. */
     private void recheckLines(Prescription prescription, Conclusion conclusion) {
+        // Sắp các dòng thuốc theo thứ tự bác sĩ đã nhập (machidinh), để "line" trong lỗi đúng là số thứ tự dòng trên form.
         List<PrescriptionDetail> details = prescription.getDetails().stream()
                 .sorted(Comparator.comparing(PrescriptionDetail::getMachidinh))
                 .toList();
+        // Đơn không có thuốc nào thì không được gửi.
         if (details.isEmpty()) {
             throw new AppException(ErrorCode.PRESCRIPTION_INVALID, Map.of("field", "lines", "reason", "REQUIRED"));
         }
+        // Nạp danh mục thuốc của mọi dòng bằng một câu truy vấn, gom vào map theo id thuốc.
+        // Thuốc không có trong map tức là đã bị xóa khỏi danh mục.
         Map<UUID, MedicineCatalog> medicines = new LinkedHashMap<>();
         medicineRepository.findAllById(details.stream().map(PrescriptionDetail::getMedicineId).toList())
                 .forEach(medicine -> medicines.put(medicine.getId(), medicine));
+        // Tính theo kết luận hiện tại: có chẩn đoán thuộc danh mục bệnh dài ngày thì mới được kê quá 30 ngày.
         boolean longTermAllowed = prescriptions.longTermAllowed(conclusion);
         for (int index = 0; index < details.size(); index++) {
             PrescriptionDetail detail = details.get(index);
             MedicineCatalog medicine = medicines.get(detail.getMedicineId());
+            // BR-59-03: thuốc có thể đã thay đổi sau lúc lưu đơn. Bị xóa hoặc ngừng hoạt động -> INACTIVE;
+            // bị chuyển khỏi nhóm thuốc thường (thuốc kiểm soát đặc biệt...) -> NOT_ORDINARY; còn lại là vẫn hợp lệ.
             String reason = medicine == null || medicine.getStatus() != ActivationStatus.ACTIVE ? "INACTIVE"
                     : medicine.getNhomKiemSoat() != MedicineControlGroup.THUONG ? "NOT_ORDINARY" : null;
+            // Dừng ngay ở dòng đầu tiên không hợp lệ; chi tiết lỗi giúp giao diện chỉ đúng dòng và nêu tên thuốc.
             if (reason != null) {
                 Map<String, String> unavailable = new LinkedHashMap<>();
                 unavailable.put("line", String.valueOf(index));
@@ -203,6 +211,7 @@ public class PrescriptionSubmissionServiceImpl implements PrescriptionSubmission
                 unavailable.put("medicineName", detail.getTenthuocvattu());
                 throw new AppException(ErrorCode.PRESCRIPTION_MEDICINE_UNAVAILABLE, unavailable);
             }
+            // BR-59-05: chỉ được kê quá 30 ngày khi có bệnh dài ngày; kết luận có thể đã đổi kể từ lúc lưu đơn.
             if (detail.getSoNgayDung() > PrescriptionServiceImpl.MAX_DAYS_WITHOUT_LONG_TERM_DISEASE && !longTermAllowed) {
                 throw new AppException(ErrorCode.PRESCRIPTION_LONG_TERM_NOT_ALLOWED,
                         Map.of("line", String.valueOf(index)));

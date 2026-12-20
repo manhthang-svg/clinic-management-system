@@ -37,7 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 // BR-22: dong cac luot kham chua hoan thanh cuoi ngay
 /**
- * End-of-day job (BR-22, docs/state-transitions.md section 8, V04, V09, V20, O11, S7). Paid receipts are never
+ * End-of-day job (BR-22, docs/state-transitions.md section 8, V04, V09, V20,
+ * O11, S7). Paid receipts are never
  * cancelled or refunded (Q-10).
  */
 @Slf4j
@@ -45,7 +46,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
 
-    /** Reason recorded for every change made by this job (docs/state-transitions.md section 8). */
+    /**
+     * Reason recorded for every change made by this job (docs/state-transitions.md
+     * section 8).
+     */
     static final String END_OF_DAY_REASON = "HET_NGAY";
 
     private static final String VISIT_AUDIT_ENTITY = "visits";
@@ -64,7 +68,9 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
     private final AuditLogService auditLogService;
 
     // BR-22: ket qua dong 1 luot
-    private enum Outcome { CANCELLED, ABANDONED, DEFERRED, ALREADY_FINISHED }
+    private enum Outcome {
+        CANCELLED, ABANDONED, DEFERRED, ALREADY_FINISHED
+    }
 
     // BR-22: dong moi luot cua cac ngay truoc
     @Override
@@ -79,14 +85,18 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
                 case CANCELLED -> cancelled++;
                 case ABANDONED -> abandoned++;
                 case DEFERRED -> deferred++;
-                case ALREADY_FINISHED -> { }
+                case ALREADY_FINISHED -> {
+                }
             }
         }
         return new Result(cancelled, abandoned, deferred);
     }
 
     // BR-22: 1 luot loi khong lam dung cac luot khac
-    /** One visit failing (a concurrent edit, PayOS unreachable) must not stop the others; it is retried next run. */
+    /**
+     * One visit failing (a concurrent edit, PayOS unreachable) must not stop the
+     * others; it is retried next run.
+     */
     private Outcome closeSafely(UUID visitId) {
         try {
             Optional<Set<UUID>> closedLinks = closePayOSLinks(visitId);
@@ -103,8 +113,10 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
 
     // BR-22: dong link PayOS truoc khi huy khoan thu
     /**
-     * Closes the PayOS links of the visit's unpaid receipts before any receipt is cancelled, outside the database
-     * transaction. Returns the receipts whose link is closed, or empty when a link may still be paid.
+     * Closes the PayOS links of the visit's unpaid receipts before any receipt is
+     * cancelled, outside the database
+     * transaction. Returns the receipts whose link is closed, or empty when a link
+     * may still be paid.
      */
     private Optional<Set<UUID>> closePayOSLinks(UUID visitId) {
         Set<UUID> closed = new HashSet<>();
@@ -135,13 +147,14 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
                 throw new IllegalStateException("Payment link opened during the end-of-day job");
             }
         }
-
+        // End of day: payment status = 'CANCELLED', visit status = 'CANCELLED'
         VisitStatus from = visit.getStatus();
         Outcome outcome;
         if (from == VisitStatus.WAITING_FEE_PAYMENT) {
             visit.cancelAtEndOfDay(now);
             outcome = Outcome.CANCELLED;
         } else { // BR-22: chay sau nua dem
+            // End of day: visit status = 'ABANDONED'
             visit.abandonAtEndOfDay(now);
             outcome = Outcome.ABANDONED;
         }
@@ -173,7 +186,10 @@ public class VisitEndOfDayServiceImpl implements VisitEndOfDayService {
     }
 
     // BR-22: chi dinh chua co ket qua sang Bo kham
-    /** Unperformed services are abandoned; an order whose services were not all performed is cancelled (O11). */
+    /**
+     * Unperformed services are abandoned; an order whose services were not all
+     * performed is cancelled (O11).
+     */
     private void closeOrder(ParaclinicalOrder order, Visit visit, Instant now) {
         boolean allPerformed = !order.getDetails().isEmpty();
         for (ParaclinicalOrderDetail detail : order.getDetails()) {

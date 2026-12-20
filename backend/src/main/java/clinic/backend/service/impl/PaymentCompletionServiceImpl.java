@@ -71,9 +71,9 @@ public class PaymentCompletionServiceImpl implements PaymentCompletionService {
         if (payment.getType() == PaymentType.EXAMINATION_FEE) {
             if (visit.getStatus() == VisitStatus.WAITING_FEE_PAYMENT) {
                 // cap so thu tu luc nay, dung phong + ngay dang ky
-                visit.markAsWaiting(queueCounterRepository.takeNext(visit.getRoomId(), visit.getQueueDate()));
+                visit.markAsWaiting(queueCounterRepository.takeNext(visit.getRoomId(), visit.getQueueDate()));// visit status: "WAITING"
                 visitRepository.save(visit);
-                issuedQueueNumber = visit.getQueueNumber();
+                issuedQueueNumber = visit.getQueueNumber();// issue queue number
             }
         } else if (payment.getType() == PaymentType.PARACLINICAL_FEE) {
             // luot BHYT da chuyen phong luc chi dinh (BR-26), chi chuyen cac dich vu con cho

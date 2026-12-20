@@ -598,7 +598,7 @@ export function useTechnicianQueue() {
     e?.stopPropagation();
     const targetService = manageableService(order);
     if (!targetService || actionLoadingId) return;
-    await moveToPendingResults(order, targetService, technicianApi.acceptOrder, (err) =>
+    await moveToPendingResults(order, targetService, technicianApi.acceptOrder, (err) => //call api
       err?.message || 'Không thể tiếp nhận bệnh nhân.');
   };
 

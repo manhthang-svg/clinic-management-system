@@ -302,24 +302,20 @@ public class Payment extends VersionedEntity {
     }
 
     // UC-49, UC-58, UC-76: tinh lai theo muc huong moi (BR-27, BR-37)
-    /**
-     * BR-27: applies the visit's new coverage rate to every insurance line and recomputes the totals. A receipt
-     * the patient now pays nothing for becomes fee-exempt, and back to pending when the patient owes again; this
-     * happens only before an insurance visit is concluded, since it cannot be paid before (BR-15, BR-26).
-     */
+
     public void repriceInsurance(short appliedCoverageRate, Instant now) {
+        // Chỉ phiếu chưa thu, chưa hủy và chưa tạo mã PayOS mới được đổi số tiền.
         if (!isRepriceable()) {
             throw new IllegalStateException("Phiếu thu đã thanh toán hoặc đã hủy, không tính lại được");
         }
+        // Tính lại từng dòng dịch vụ theo mức hưởng mới (dòng giá phòng khám giữ nguyên).
         items.forEach(item -> item.reprice(appliedCoverageRate));
+        // Cộng lại tổng tiền của phiếu và cập nhật trạng thái theo số tiền bệnh nhân còn phải trả.
         recomputeTotals(now);
     }
 
     // UC-76 buoc 5: huy dong, tinh lai khoan thu (BR-41, BR-122)
-    /**
-     * BR-25, BR-41: removes the line of a cancelled service from an unpaid receipt and recomputes it. A receipt
-     * left without any line is cancelled; otherwise it is pending, or fee-exempt when the patient owes nothing.
-     */
+
     public void cancelLine(UUID orderDetailId, Instant now) {
         if (!isRepriceable()) {
             throw new IllegalStateException("Phiếu thu đã thanh toán, đã hủy hoặc đang chờ PayOS");
@@ -333,29 +329,36 @@ public class Payment extends VersionedEntity {
     }
 
     // UC-76: tong = cac dong chua huy (BR-122)
-    /** Totals are the sums of the lines that are not cancelled (BR-27, I1-D23). */
     private void recomputeTotals(Instant now) {
+        // Bắt đầu cộng dồn từ 0 (BigDecimal để tính tiền không bị sai số).
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal insurance = BigDecimal.ZERO;
         BigDecimal patient = BigDecimal.ZERO;
+        // Còn ít nhất một dòng chưa hủy hay không.
         boolean anyLine = false;
         for (PaymentItem item : items) {
+            // Dòng của dịch vụ đã hủy không tính vào tổng.
             if (!item.isCancelled()) {
                 anyLine = true;
+                // BigDecimal không tự thay đổi: add trả về số mới nên phải gán lại.
                 total = total.add(item.getThanhtien());
                 insurance = insurance.add(item.getBhytChitra());
                 patient = patient.add(item.getBenhnhanphaitra());
             }
         }
+        // Ghi 3 tổng mới của phiếu: thành tiền, BHYT trả, bệnh nhân trả.
         this.totalAmount = total;
         this.insuranceTotalAmount = insurance;
         this.patientTotalAmount = patient;
         if (!anyLine) {
+            // Không còn dòng nào: hủy phiếu.
             this.status = PaymentStatus.CANCELLED;
             this.cancelledAt = now;
         } else {
+            // Bệnh nhân trả 0đ thì miễn thu (FEE_EXEMPT); còn phải trả thì chờ thu (PENDING).
             this.status = patient.signum() == 0 ? PaymentStatus.FEE_EXEMPT : PaymentStatus.PENDING;
         }
+        // Cập nhật thời điểm sửa phiếu.
         touch(now);
     }
 
