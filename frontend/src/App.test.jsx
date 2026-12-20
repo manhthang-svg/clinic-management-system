@@ -42,7 +42,7 @@ describe('App', () => {
     });
 
     it.each([
-        ['CASHIER', '/cashier'],
+        ['CASHIER', '/cashier/payments'],
         ['RECEPTIONIST', '/receptionist/patients'],
         ['DOCTOR', '/doctor/appointments'],
         ['TECHNICIAN', '/technician/queue'],
@@ -85,7 +85,7 @@ describe('App', () => {
 
     it.each([
         ['ADMIN', '/admin/dashboard', '/cashier'],
-        ['CASHIER', '/cashier', '/admin/accounts'],
+        ['CASHIER', '/cashier/payments', '/admin/accounts'],
         ['RECEPTIONIST', '/receptionist/patients', '/admin/accounts'],
         ['DOCTOR', '/doctor/appointments', '/admin/accounts'],
         ['TECHNICIAN', '/technician/queue', '/admin/accounts'],

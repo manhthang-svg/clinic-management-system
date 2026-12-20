@@ -23,7 +23,6 @@ import DashboardLayout from "../layouts/DashboardLayout.jsx";
 import ProtectRoute from "./ProtectRoute.jsx";
 import NotFound from "./NotFound.jsx";
 
-import CashierOverviewPage from "../features/payments/CashierOverviewPage.jsx";
 import PaymentManagementPage from "../features/payments/PaymentManagementPage.jsx";
 import PaymentDetailPage from "../features/payments/PaymentDetailPage.jsx";
 import PaymentHistoryPage from "../features/payments/PaymentHistoryPage.jsx";
@@ -283,7 +282,8 @@ export function AppRoutes({
             />
           }
         >
-          <Route index element={<CashierOverviewPage />} />
+          {/* trang Tong quan thu ngan da an: /cashier chuyen sang Thanh toan */}
+          <Route index element={<Navigate to="payments" replace />} />
 
           <Route path="payments" element={<PaymentManagementPage />} />
 

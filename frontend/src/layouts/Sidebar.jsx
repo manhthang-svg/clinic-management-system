@@ -77,12 +77,6 @@ const NAV_ITEMS = {
 
   CASHIER: [
     {
-      id: 'overview',
-      label: 'Tổng quan',
-      iconName: 'LayoutDashboard',
-      path: '/cashier',
-    },
-    {
       id: 'payments',
       label: 'Thanh toán',
       iconName: 'CreditCard',
