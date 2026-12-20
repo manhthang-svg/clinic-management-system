@@ -182,7 +182,7 @@ class ParaclinicalOrderServiceImplTest {
         when(paymentCompletionService.releaseOrder(any(ParaclinicalOrder.class))).thenReturn(List.of());
 
         var response = service.createOrder(DOCTOR_ID, new CreateParaclinicalOrderRequest(VISIT_ID, "Đau đầu", null,
-                List.of(new CreateParaclinicalOrderRequest.Item(mri.getId(), null, false, null),
+                List.of(new CreateParaclinicalOrderRequest.Item(mri.getId(), null),
                         new CreateParaclinicalOrderRequest.Item(blood.getId(), null))));
 
         // 300 000 + 80 000 within scope is not below 379 500, so the card's 80% applies:
@@ -208,43 +208,20 @@ class ParaclinicalOrderServiceImplTest {
     }
 
     @Test
-    void storesTheMriScreeningTheDoctorRecordsWhenOrdering() {
+    void ordersAnMriWithoutAnyPreScanScreening() {
         Visit visit = visit(VisitStatus.IN_EXAMINATION, DOCTOR_ID);
         MedicalService mri = service("MRI", "Chụp MRI sọ não", MedicalServiceType.IMAGING, 500000);
         stubOrder(visit, List.of(mri));
 
         service.createOrder(DOCTOR_ID, new CreateParaclinicalOrderRequest(VISIT_ID, "Đau đầu", null,
-                List.of(new CreateParaclinicalOrderRequest.Item(mri.getId(), null, true,
-                        "  X-quang cột sống cổ: thoái hóa C4–C6  "))));
+                List.of(new CreateParaclinicalOrderRequest.Item(mri.getId(), null))));
 
         ArgumentCaptor<ParaclinicalOrder> order = ArgumentCaptor.forClass(ParaclinicalOrder.class);
         verify(paraclinicalOrderRepository).saveAndFlush(order.capture());
         assertThat(order.getValue().getDetails()).singleElement().satisfies(detail -> {
-            assertThat(detail.getHasMetalImplant()).isTrue();
-            assertThat(detail.getPriorResults()).isEqualTo("X-quang cột sống cổ: thoái hóa C4–C6");
+            assertThat(detail.getHasMetalImplant()).isNull();
+            assertThat(detail.getPriorResults()).isNull();
         });
-    }
-
-    @Test
-    void requiresTheMetalImplantAnswerForAnMriAndRefusesScreeningForOtherServices() {
-        Visit visit = visit(VisitStatus.IN_EXAMINATION, DOCTOR_ID);
-        MedicalService mri = service("MRI", "Chụp MRI sọ não", MedicalServiceType.IMAGING, 500000);
-        MedicalService ultrasound = service("SA-OB", "Siêu âm ổ bụng", MedicalServiceType.IMAGING, 200000);
-        when(visitRepository.findById(VISIT_ID)).thenReturn(Optional.of(visit));
-        when(medicalServiceRepository.findAllById(List.of(mri.getId(), ultrasound.getId())))
-                .thenReturn(List.of(mri, ultrasound));
-
-        assertThatThrownBy(() -> service.createOrder(DOCTOR_ID, new CreateParaclinicalOrderRequest(VISIT_ID,
-                "Đau đầu", null, List.of(
-                        new CreateParaclinicalOrderRequest.Item(mri.getId(), null, null, "Có kết quả cũ"),
-                        new CreateParaclinicalOrderRequest.Item(ultrasound.getId(), null, false, null)))))
-                .isInstanceOfSatisfying(AppException.class, error -> {
-                    assertThat(error.getErrorCode()).isEqualTo(ErrorCode.REQUEST_VALIDATION_FAILED);
-                    assertThat(error.getDetails())
-                            .containsEntry("items[0].hasMetalImplant", "REQUIRED")
-                            .containsEntry("items[1].hasMetalImplant", "NOT_APPLICABLE");
-                });
-        verify(paymentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -745,12 +722,9 @@ class ParaclinicalOrderServiceImplTest {
         lenient().when(paymentRepository.findByVisitId(VISIT_ID)).thenAnswer(i -> List.copyOf(payments));
         lenient().when(paymentCompletionService.releaseOrder(any())).thenReturn(List.of());
 
-        // dich vu MRI phai kem sang loc truoc chup
         service.createOrder(DOCTOR_ID, new CreateParaclinicalOrderRequest(VISIT_ID, "Theo dõi đau bụng", null,
                 java.util.Arrays.stream(services)
-                        .map(s -> ParaclinicalOrderServiceImpl.needsMriScreening(s)
-                                ? new CreateParaclinicalOrderRequest.Item(s.getId(), null, false, null)
-                                : new CreateParaclinicalOrderRequest.Item(s.getId(), null))
+                        .map(s -> new CreateParaclinicalOrderRequest.Item(s.getId(), null))
                         .toList()));
 
         ArgumentCaptor<ParaclinicalOrder> orderCaptor = ArgumentCaptor.forClass(ParaclinicalOrder.class);

@@ -120,20 +120,12 @@ public class ParaclinicalOrderDetail extends VersionedEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
-    /** MRI screening: metal object in the body; null when not asked (V32). */
+    // Sàng lọc MRI cũ (V32): bác sĩ không còn nhập khi chỉ định; giữ cột để phiếu cũ vẫn hiện trên phiếu kết quả.
     @Column(name = "has_metal_implant")
     private Boolean hasMetalImplant;
 
-    /** MRI screening: earlier lab and imaging results (V32). */
     @Column(name = "prior_results")
     private String priorResults;
-
-    // UC-49: sang loc truoc chup MRI
-    /** UC-49: the Doctor records the MRI pre-scan screening when ordering an MRI (printed on the MRI slip). */
-    public void recordMriScreening(Boolean hasMetalImplant, String priorResults) {
-        this.hasMetalImplant = hasMetalImplant;
-        this.priorResults = priorResults;
-    }
 
     /** Case 1: time when patient checks in on-site at the paraclinical room (V56). */
     @Column(name = "checked_in_at")

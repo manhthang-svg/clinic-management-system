@@ -34,16 +34,7 @@ public record CreateParaclinicalOrderRequest(
     public record Item(
             @NotNull(message = "Dịch vụ không được để trống")
             UUID serviceId,
-            UUID roomId,
-            // sang loc truoc chup MRI (in tren phieu MRI): bat buoc voi dich vu MRI, dich vu khac phai de trong
-            Boolean hasMetalImplant,
-            // ket qua XN, CDHA da co: khong bat buoc, khong gioi han ky tu (cot prior_results la TEXT)
-            String priorResults
+            UUID roomId
     ) {
-        // UC-49: 1 dich vu khong kem sang loc MRI (BR-101)
-        /** Request line without the MRI screening (every non-MRI service). */
-        public Item(UUID serviceId, UUID roomId) {
-            this(serviceId, roomId, null, null);
-        }
     }
 }

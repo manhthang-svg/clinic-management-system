@@ -200,7 +200,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         List<MedicalService> services = requireOrderableServices(request.items().stream()
                 .map(CreateParaclinicalOrderRequest.Item::serviceId)
                 .toList());
-        checkMriScreening(services, request.items());
         // BR-10: chi chi dinh duoc dich vu ma nhom dich vu co it nhat 1 phong dang hoat dong co KTV trong ca hien tai
         // (giong FE: dich vu khong co KTV trong ca bi khoa); sai thi bao nhu dich vu khong con kha dung (MSG40)
         Map<UUID, List<ParaclinicalServiceOptionResponse.RoomOption>> roomsByGroup = activeRoomOptions();
@@ -296,11 +295,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             if (detail.getRoomId() != null) {
                 detail.assignToOrderShift(technicians.get(detail.getRoomId()));
             }
-            // sang loc truoc chup MRI do bac si ghi khi chi dinh (da kiem tra o checkMriScreening)
-            if (needsMriScreening(service)) {
-                CreateParaclinicalOrderRequest.Item line = request.items().get(i);
-                detail.recordMriScreening(line.hasMetalImplant(), normalizeText(line.priorResults()));
-            }
             order.addDetail(detail);
             paymentItems.add(item);
         }
@@ -332,35 +326,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         return toResponse(savedOrder, payment, visit.getStatus() == VisitStatus.WAITING_PARACLINICAL);
     }
 
-    // UC-49 buoc 3: dich vu MRI can sang loc truoc chup
-    /** Dich vu MRI (theo mau phieu ket qua) thi bac si phai ghi sang loc truoc chup khi chi dinh. */
+    // Dịch vụ MRI (theo mẫu phiếu kết quả). Bác sĩ không còn nhập sàng lọc khi chỉ định; cờ vẫn trả về trong danh mục.
     static boolean needsMriScreening(MedicalService service) {
         return ParaclinicalResultServiceImpl.resultFormOf(service) == ResultForm.MRI;
-    }
-
-    // UC-49 buoc 6: MRI bat buoc tra loi di vat kim loai (sang loc truoc chup)
-    // MRI: bat buoc chon co / khong di vat kim loai; dich vu khac khong duoc gui sang loc (giong FE)
-    private static void checkMriScreening(List<MedicalService> services, List<CreateParaclinicalOrderRequest.Item> items) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        for (int i = 0; i < services.size(); i++) {
-            CreateParaclinicalOrderRequest.Item line = items.get(i);
-            String prefix = "items[" + i + "].";
-            if (needsMriScreening(services.get(i))) {
-                if (line.hasMetalImplant() == null) {
-                    errors.put(prefix + "hasMetalImplant", "REQUIRED");
-                }
-            } else if (line.hasMetalImplant() != null || normalizeText(line.priorResults()) != null) {
-                errors.put(prefix + "hasMetalImplant", "NOT_APPLICABLE");
-            }
-        }
-        if (!errors.isEmpty()) {
-            throw new AppException(ErrorCode.REQUEST_VALIDATION_FAILED, errors);
-        }
-    }
-
-    // UC-49 buoc 6: bo khoang trang, chuoi rong thanh null
-    private static String normalizeText(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 
     // UC-49 buoc 4, 7: muc huong BHYT ap dung cho ca luot (nguong 15% luong co so - BR-27)

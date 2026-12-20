@@ -40,9 +40,6 @@ export const MSG = {
     SESSION_EXPIRED: 'Phiên đăng nhập của bạn đã hết hạn. Vui lòng đăng nhập lại.',
     SYSTEM_ERROR: 'Đã xảy ra lỗi. Vui lòng thử lại hoặc liên hệ quản trị viên.',
     LOAD_FAILED: 'Không tải được danh mục dịch vụ cận lâm sàng.',
-    // sang loc truoc chup MRI (bac si ghi khi chi dinh, in tren phieu MRI)
-    METAL_REQUIRED: 'Vui lòng chọn có hay không có dị vật kim loại trong cơ thể.',
-    SCREENING_INVALID: 'Thông tin sàng lọc trước chụp MRI không hợp lệ. Vui lòng kiểm tra lại.',
 };
 
 export const formatMoney = (value) => `${Number(value || 0).toLocaleString('vi-VN')} ₫`;
@@ -196,34 +193,9 @@ export function roomOptionLabel(room) {
     return `${room.roomName}${location} (đang chờ: ${room.waitingCount ?? 0}${duty})`;
 }
 
-/**
- * Request lines: the selected services; the backend assigns each room when the order is created. An MRI line
- * carries the pre-scan screening the Doctor recorded (metal object yes / no, earlier results); others carry none.
- */
-export function orderItems(selectedIds, services = [], screening = {}) {
-    return selectedIds.map((serviceId) => {
-        const service = services.find((item) => item.id === serviceId);
-        if (!service?.mriScreening) return { serviceId, roomId: null };
-        const answer = screening[serviceId] ?? {};
-        return {
-            serviceId,
-            roomId: null,
-            hasMetalImplant: answer.hasMetalImplant ?? null,
-            priorResults: answer.priorResults?.trim() || null,
-        };
-    });
-}
-
-/** Giong backend: moi dich vu MRI da chon phai tra loi co / khong di vat kim loai. Tra ve { serviceId: loi }. */
-export function screeningErrors(selectedIds, services = [], screening = {}) {
-    const errors = {};
-    selectedIds.forEach((serviceId) => {
-        const service = services.find((item) => item.id === serviceId);
-        if (service?.mriScreening && typeof screening[serviceId]?.hasMetalImplant !== 'boolean') {
-            errors[serviceId] = MSG.METAL_REQUIRED;
-        }
-    });
-    return errors;
+/** Request lines: the selected services; the backend assigns each room when the order is created. */
+export function orderItems(selectedIds) {
+    return selectedIds.map((serviceId) => ({ serviceId, roomId: null }));
 }
 
 /** MSG42 / MSG40 / MSG12 / MSG99; never the raw backend message. */
@@ -239,10 +211,6 @@ export function orderErrorMessage(error) {
         return `Dịch vụ ${name} đã chọn hiện không còn khả dụng. Vui lòng chọn mục khác.`;
     }
     if (code === 'SERVICE_NOT_FOUND') return 'Dịch vụ đã chọn không còn hợp lệ. Vui lòng chọn dịch vụ khác.';
-    const details = error?.errorResponse?.details ?? {};
-    if (code === 'REQUEST_VALIDATION_FAILED' && Object.keys(details).some((key) => key.endsWith('.hasMetalImplant'))) {
-        return Object.values(details).includes('REQUIRED') ? MSG.METAL_REQUIRED : MSG.SCREENING_INVALID;
-    }
     if (code === 'VISIT_NOT_IN_EXAMINATION') return MSG.NOT_IN_EXAMINATION;
     if (code === 'PARACLINICAL_ORDER_AFTER_CONCLUSION') return MSG.AFTER_CONCLUSION;
     if (code === 'MEDICAL_RECORD_CLOSED') return MSG.RECORD_CLOSED;
