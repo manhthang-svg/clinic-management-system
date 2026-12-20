@@ -41,6 +41,8 @@ public record PaymentResponse(
         boolean awaitingConclusion,
         /** Examination fee only: the visit's queue number, issued once the fee is paid (I1-D48); otherwise null. */
         Integer visitQueueNumber,
+        /** Luot BHYT: STT cap tu luc dang ky, thu tien xong khong in lai phieu so thu tu (BR-15). */
+        boolean insuredVisit,
         /**
          * Insurance visit collected once at the end: the other pending receipts of the visit that are collected
          * together with this one, and the total to collect; null when this receipt is collected on its own.
@@ -54,7 +56,7 @@ public record PaymentResponse(
         return new PaymentResponse(id, paymentCode, visitId, sovaovien, patientId, patientName, patientCode,
                 patientDob, patientGender, patientPhone, roomName, type, status, totalAmount, insuranceTotalAmount,
                 patientTotalAmount, paymentMethod, receiptNumber, paidAt, createdAt, note, payosOrderCode,
-                payosCheckoutUrl, payosQrCode, items, awaitingConclusion, visitQueueNumber, collectGroup, bill);
+                payosCheckoutUrl, payosQrCode, items, awaitingConclusion, visitQueueNumber, insuredVisit, collectGroup, bill);
     }
 
     // UC-69 -> UC-72: cac khoan thu thu 1 lan (BR-15)
