@@ -288,7 +288,7 @@ public class PaymentServiceImpl implements PaymentService {
                 cashierName,
                 visit != null ? visit.getDoituongbnLoai() : null,
                 visit != null ? visit.getInsuranceCoverageRate() : null,
-                visit != null && payment.getType() == PaymentType.EXAMINATION_FEE ? visit.getQueueNumber() : null,
+                queueNumberIssuedBy(payment, visit),
                 toResponse(payment).withVisitBill(visitBill(payment)));
     }
 
@@ -491,7 +491,7 @@ public class PaymentServiceImpl implements PaymentService {
                 itemResponses,
                 payment.getStatus() == PaymentStatus.PENDING && visit != null
                         && visit.awaitsConclusionBeforePayment(),
-                visit != null && payment.getType() == PaymentType.EXAMINATION_FEE ? visit.getQueueNumber() : null,
+                queueNumberIssuedBy(payment, visit),
                 collectGroup(payment, lookups),
                 null
         );
@@ -585,6 +585,15 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     // UC-71, UC-72: phieu da thu hoac mien phi
+    // STT chi kem phieu phi kham da cap no (I1-D48); luot BHYT co STT tu luc dang ky, thu cuoi khong cap so moi
+    private static Integer queueNumberIssuedBy(Payment payment, Visit visit) {
+        if (visit == null || payment.getType() != PaymentType.EXAMINATION_FEE
+                || visit.getDoituongbnLoai() == VisitDoituongbnLoai.BHYT) {
+            return null;
+        }
+        return visit.getQueueNumber();
+    }
+
     private static boolean isSettled(PaymentStatus status) {
         return status == PaymentStatus.PAID || status == PaymentStatus.FEE_EXEMPT;
     }

@@ -260,6 +260,21 @@ class PaymentServiceImplTest {
     }
 
     @Test
+    void printsTheFinalInsuredReceiptWithoutAQueueNumber() {
+        UUID cashierId = UUID.randomUUID();
+        Payment payment = examinationFee("HD2");
+        payment.markAsPaid(PaymentMethod.CASH, cashierId, "PT20261028-HD2");
+        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        when(visitRepository.findById(VISIT_ID)).thenReturn(Optional.of(insuranceVisit(VisitStatus.COMPLETED)));
+
+        var receipt = service.prepareReceiptPrint(cashierId, payment.getId());
+
+        // luot BHYT co STT tu luc dang ky; thu cuoi khong cap so moi
+        assertThat(receipt.visitQueueNumber()).isNull();
+        assertThat(receipt.payment().visitQueueNumber()).isNull();
+    }
+
+    @Test
     void showsTheWholeVisitBillGroupedByServiceTypeWithTheReceipt() {
         MedicalService exam = MedicalService.create(UUID.randomUUID(), NOW, "KB-001", "Khám bệnh",
                 MedicalServiceType.EXAMINATION, null, null, BigDecimal.valueOf(100000), null, null);
