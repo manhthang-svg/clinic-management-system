@@ -145,8 +145,10 @@ export function confirmedNoticeText(payment) {
 }
 
 // luot kham can in phieu so thu tu sau khi thu phi kham; khong co thi null
+// luot BHYT da co STT tu luc dang ky, thu cuoi khong in lai phieu so thu tu
 export function queueTicketVisitId(payment) {
     const type = payment?.type ?? payment?.paymentType;
+    if (payment?.insuredVisit) return null;
     return type === 'EXAMINATION_FEE' && payment?.visitId ? payment.visitId : null;
 }
 

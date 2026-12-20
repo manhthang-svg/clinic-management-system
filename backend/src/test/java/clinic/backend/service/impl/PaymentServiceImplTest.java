@@ -272,6 +272,7 @@ class PaymentServiceImplTest {
         // luot BHYT co STT tu luc dang ky; thu cuoi khong cap so moi
         assertThat(receipt.visitQueueNumber()).isNull();
         assertThat(receipt.payment().visitQueueNumber()).isNull();
+        assertThat(receipt.payment().insuredVisit()).isTrue();
     }
 
     @Test

@@ -31,6 +31,10 @@ describe('confirmedNotice (UC-71 steps 8–9)', () => {
         expect(queueTicketVisitId(null)).toBeNull();
     });
 
+    it('does not offer the queue-number ticket after the final payment of an insured visit', () => {
+        expect(queueTicketVisitId({ type: 'EXAMINATION_FEE', visitId: 'v1', insuredVisit: true })).toBeNull();
+    });
+
     it('lists the room of each paid service and the services without an Active room (AF-02)', () => {
         const notice = confirmedNotice(paraclinical);
         expect(notice.rooms).toEqual([

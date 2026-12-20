@@ -492,6 +492,7 @@ public class PaymentServiceImpl implements PaymentService {
                 payment.getStatus() == PaymentStatus.PENDING && visit != null
                         && visit.awaitsConclusionBeforePayment(),
                 queueNumberIssuedBy(payment, visit),
+                visit != null && visit.getDoituongbnLoai() == VisitDoituongbnLoai.BHYT,
                 collectGroup(payment, lookups),
                 null
         );
