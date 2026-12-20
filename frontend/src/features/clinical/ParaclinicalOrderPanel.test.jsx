@@ -52,11 +52,10 @@ describe('ParaclinicalOrderPanel (UC-49)', () => {
         expect(onCreated).toHaveBeenCalledWith(order);
     });
 
-    it('asks the MRI pre-scan screening and sends it with the MRI line only', async () => {
+    it('orders an MRI service without any pre-scan screening question', async () => {
         const user = userEvent.setup();
         const withMri = [...services, {
             id: 's4', code: 'MRI', name: 'Chụp MRI sọ não', type: 'IMAGING', clinicPrice: 500000, insurancePrice: null,
-            mriScreening: true,
         }];
         const api = {
             getParaclinicalServices: vi.fn().mockResolvedValue(withMri),
@@ -65,32 +64,12 @@ describe('ParaclinicalOrderPanel (UC-49)', () => {
         renderPanel(api);
 
         await user.click(await screen.findByRole('checkbox', { name: 'Chọn Chụp MRI sọ não' }));
-        await user.click(screen.getByRole('checkbox', { name: 'Chọn Tổng phân tích máu' }));
-        const screening = screen.getByRole('region', { name: 'Sàng lọc trước chụp MRI' });
-
-        // bat buoc chon co / khong di vat kim loai
-        await user.click(screen.getByRole('button', { name: 'Xác nhận chỉ định' }));
-        expect(api.orderParaclinical).not.toHaveBeenCalled();
-        expect(screen.getByRole('alert')).toHaveTextContent(MSG.METAL_REQUIRED);
-
-        await user.click(within(screening).getByRole('radio', { name: 'Không' }));
-        await user.type(within(screening).getByLabelText('Kết quả XN, CĐHA đã có'), 'X-quang cột sống cổ: thoái hóa');
+        expect(screen.queryByText('Sàng lọc trước chụp MRI')).not.toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Xác nhận chỉ định' }));
 
         expect(api.orderParaclinical).toHaveBeenCalledWith(expect.objectContaining({
-            items: [
-                { serviceId: 's4', roomId: null, hasMetalImplant: false, priorResults: 'X-quang cột sống cổ: thoái hóa' },
-                { serviceId: 's2', roomId: null },
-            ],
+            items: [{ serviceId: 's4', roomId: null }],
         }));
-    });
-
-    it('explains a screening the backend rejects', () => {
-        const error = new ApiError('raw', {
-            status: 400,
-            errorResponse: { code: 'REQUEST_VALIDATION_FAILED', details: { 'items[0].hasMetalImplant': 'REQUIRED' } },
-        });
-        expect(orderErrorMessage(error)).toBe(MSG.METAL_REQUIRED);
     });
 
     it('assigns no room to a self-paid visit until the payment (BR-50-02)', async () => {

@@ -1,9 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { CheckCircle2, LoaderCircle } from 'lucide-react';
 import visitApi from '../visits/visitApi';
-import { MSG, estimate, filterServices, groupOptions, hasOnDutyRoom, orderErrorMessage, orderItems, screeningErrors, toServiceList } from './clinicalData';
+import { MSG, estimate, filterServices, groupOptions, hasOnDutyRoom, orderErrorMessage, orderItems, toServiceList } from './clinicalData';
 import { PrintOrderButton } from './ParaclinicalOrderSlip';
-import { MriScreeningSection } from './MriScreeningSection';
 import { SelectedServicesSection } from './SelectedServicesSection';
 import { ServiceCatalogSection } from './ServiceCatalogSection';
 
@@ -68,11 +67,6 @@ export function ParaclinicalOrderPanel({
     const [error, setError] = useState('');
     const [reloadKey, setReloadKey] = useState(0);
 
-    // Lưu riêng câu trả lời sàng lọc của từng dịch vụ MRI theo ID dịch vụ.
-    const [screening, setScreening] = useState({});
-    // Bật sau lần bấm xác nhận để hiện lỗi cạnh câu hỏi MRI chưa trả lời.
-    const [screeningTouched, setScreeningTouched] = useState(false);
-
     useEffect(() => {
         let active = true;
         // Lần đầu dùng lại Promise từ trang cha nếu có. Khi tải lại, gọi GET /paraclinical-orders/services.
@@ -125,17 +119,6 @@ export function ParaclinicalOrderPanel({
     } : null), [insured, visit.insuranceCoverageRate, visit.insuranceScopeTotal, visit.coPaymentExemptionThreshold]);
     const cost = useMemo(() => estimate(services, selectedIds, coverage), [services, selectedIds, coverage]);
 
-    // Chỉ lấy các dịch vụ đã chọn có yêu cầu sàng lọc MRI.
-    const mriSelected = useMemo(
-        () => services.filter((service) => service.mriScreening && selectedIds.includes(service.id)),
-        [services, selectedIds],
-    );
-    const shownScreeningErrors = screeningTouched ? screeningErrors(selectedIds, services, screening) : {};
-    // Chỉ cập nhật trường vừa nhập của dịch vụ đó, giữ các câu trả lời còn lại.
-    const setAnswer = (serviceId, field, value) => setScreening((current) => ({
-        ...current, [serviceId]: { ...current[serviceId], [field]: value },
-    }));
-
     // Component con gọi toggle(id) khi bác sĩ chọn hoặc bỏ chọn một dịch vụ.
     const toggle = (id) => {
         const target = services.find((s) => s.id === id);
@@ -154,21 +137,14 @@ export function ParaclinicalOrderPanel({
             setError(MSG.NONE_SELECTED);
             return;
         }
-        // Mỗi dịch vụ MRI đã chọn phải có câu trả lời Có hoặc Không về dị vật kim loại.
-        setScreeningTouched(true);
-        if (Object.keys(screeningErrors(selectedIds, services, screening)).length > 0) {
-            setError(MSG.METAL_REQUIRED);
-            return;
-        }
         setSubmitting(true);
         setError('');
         try {
             // visitApi gửi POST /paraclinical-orders với ID lượt khám, chẩn đoán và các dịch vụ đã chọn.
-            // orderItems gắn thêm câu trả lời sàng lọc cho những dịch vụ MRI.
             const order = await api.orderParaclinical({
                 visitId: visit.id,
                 chandoansobo: diagnosis.trim() || undefined,
-                items: orderItems(selectedIds, services, screening),
+                items: orderItems(selectedIds),
             });
             // Lưu phiếu backend trả về để chuyển sang giao diện tạo phiếu thành công.
             setCreated(order);
@@ -224,16 +200,6 @@ export function ParaclinicalOrderPanel({
                 {/* Hiển thị các dịch vụ đã chọn cùng chi phí dự kiến. Nút bỏ chọn dùng chung toggle. */}
                 <SelectedServicesSection cost={cost} coverage={coverage} insured={insured} toggle={toggle} />
             </div>
-
-            {/* Chỉ hiện câu hỏi sàng lọc khi có dịch vụ MRI cần sàng lọc trong danh sách đã chọn. */}
-            {mriSelected.length > 0 && (
-                <MriScreeningSection
-                  mriSelected={mriSelected}
-                  screening={screening}
-                  setAnswer={setAnswer}
-                  shownScreeningErrors={shownScreeningErrors}
-                />
-            )}
 
             {/* Hiển thị lỗi tải danh mục, lỗi kiểm tra dữ liệu hoặc lỗi backend khi tạo phiếu. */}
             {error && (
